@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Notes MVP — Owner Metrics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-stone-100 text-stone-800 font-sans p-6">
+  <div class="max-w-3xl mx-auto">
+    <h1 class="text-2xl font-bold text-stone-900">Notes MVP · Metrics</h1>
+    <p class="text-sm text-stone-500 mb-6">Owner-only. Numbers are totals, so no usernames or note contents are shown here.</p>
+
+    <form onsubmit="loadStats(event)" class="flex gap-2 mb-6">
+      <input id="token" type="password" placeholder="Admin token" autocomplete="off" class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+      <button class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">View</button>
+    </form>
+    <p id="error" class="text-sm text-rose-600 mb-4"></p>
+
+    <div id="stats" class="hidden">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div class="bg-white rounded-xl border border-stone-200 p-4"><p class="text-xs text-stone-500">Total users</p><p id="total_users" class="text-3xl font-bold">0</p></div>
+        <div class="bg-white rounded-xl border border-stone-200 p-4"><p class="text-xs text-stone-500">New (last 7 days)</p><p id="new_users_7d" class="text-3xl font-bold">0</p></div>
+        <div class="bg-white rounded-xl border border-stone-200 p-4"><p class="text-xs text-stone-500">Active (last 7 days)</p><p id="active_users_7d" class="text-3xl font-bold">0</p></div>
+        <div class="bg-white rounded-xl border border-stone-200 p-4"><p class="text-xs text-stone-500">Total notes</p><p id="total_notes" class="text-3xl font-bold">0</p></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-stone-200 p-4">
+        <p class="text-sm font-semibold mb-3">Sign-ups per day (last 30 days)</p>
+        <div id="chart" class="flex items-end gap-1 h-32"></div>
+        <div class="flex justify-between text-xs text-stone-400 mt-1"><span id="chart-start"></span><span id="chart-end"></span></div>
+      </div>
+      <p id="updated" class="text-xs text-stone-400 mt-3"></p>
+    </div>
+  </div>
+
+  <script>
+    const tokenInput = document.getElementById('token');
+    tokenInput.value = sessionStorage.getItem('admin_token') || '';
+    if (tokenInput.value) loadStats();
+
+    async function loadStats(e) {
+      if (e) e.preventDefault();
+      const err = document.getElementById('error');
+      err.textContent = '';
+      let res;
+      try {
+        res = await fetch('/api/admin/stats', { headers: { 'X-Admin-Token': tokenInput.value } });
+      } catch { err.textContent = 'Could not reach the server.'; return; }
+
+      if (res.status === 404) { err.textContent = 'Metrics are turned off. Set the ADMIN_TOKEN environment variable and redeploy.'; return; }
+      if (!res.ok) { err.textContent = 'Wrong token.'; sessionStorage.removeItem('admin_token'); return; }
+
+      sessionStorage.setItem('admin_token', tokenInput.value);  // kept only until this tab closes
+      const d = await res.json();
+      for (const k of ['total_users', 'new_users_7d', 'active_users_7d', 'total_notes']) document.getElementById(k).textContent = d[k];
+
+      const max = Math.max(1, ...d.signups_by_day.map(x => x.count));
+      document.getElementById('chart').innerHTML = d.signups_by_day.map(x =>
+        `<div class="flex-1 bg-amber-400 rounded-t" style="height:${Math.max(x.count ? 6 : 2, (x.count / max) * 100)}%; ${x.count ? '' : 'opacity:.25'}" title="${x.date}: ${x.count}"></div>`
+      ).join('');
+      document.getElementById('chart-start').textContent = d.signups_by_day[0].date;
+      document.getElementById('chart-end').textContent = d.signups_by_day[d.signups_by_day.length - 1].date;
+      document.getElementById('updated').textContent = 'Updated ' + new Date(d.generated_at).toLocaleString();
+      document.getElementById('stats').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>

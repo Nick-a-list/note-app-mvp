@@ -3,6 +3,25 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, model_validator
 
 
+# --- Auth Schemas ---
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=30)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserResponse(BaseModel):
+    id: int
+    username: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 # --- Folder Schemas ---
 class FolderBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)

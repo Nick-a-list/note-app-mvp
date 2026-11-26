@@ -32,6 +32,24 @@
   </style>
 </head>
 <body class="h-screen overflow-hidden flex bg-stone-100 text-stone-800 font-sans">
+  <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900 p-4">
+    <p id="auth-loading" class="text-stone-400 text-sm">Loading…</p>
+    <div id="auth-form-wrap" class="hidden w-full max-w-sm bg-white rounded-2xl shadow-xl p-8">
+      <h1 class="text-2xl font-bold text-amber-500 tracking-tight">Notes MVP</h1>
+      <p id="auth-subtitle" class="text-sm text-stone-500 mt-1 mb-6">Log in to see your notes.</p>
+      <form onsubmit="submitAuth(event)" class="space-y-3">
+        <input id="auth-username" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+        <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required minlength="1" maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+        <p id="auth-hint" class="hidden text-xs text-stone-400">3–30 letters, numbers, or underscores. Password: at least 8 characters.</p>
+        <p id="auth-error" class="text-sm text-rose-600 min-h-[1.25rem]"></p>
+        <button id="auth-submit" type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Log in</button>
+      </form>
+      <p class="text-sm text-stone-500 mt-5 text-center">
+        <span id="auth-switch-text">New here?</span>
+        <button type="button" id="auth-switch" onclick="toggleAuthMode()" class="text-amber-600 font-medium hover:underline">Create an account</button>
+      </p>
+    </div>
+  </div>
   <aside class="w-64 bg-stone-900 text-stone-100 flex flex-col justify-between p-4 select-none">
     <div class="space-y-6 overflow-y-auto">
       <div class="flex items-center justify-between">
@@ -55,6 +73,10 @@
         </div>
         <ul id="folders-list" class="space-y-1 text-sm"></ul>
       </div>
+    </div>
+    <div class="pt-3 mt-3 border-t border-stone-800 flex items-center justify-between text-xs">
+      <span class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></span>
+      <button onclick="logout()" class="text-amber-400 hover:underline shrink-0 ml-2">Log out</button>
     </div>
   </aside>
 
@@ -128,6 +150,88 @@
   </main>
 
   <script>
+    // If the server ever says "not logged in" (e.g. the session expired), show the login screen.
+    const _fetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const res = await _fetch(...args);
+      const url = typeof args[0] === 'string' ? args[0] : '';
+      if (res.status === 401 && !url.startsWith('/api/auth/')) showAuth('Your session expired. Please log in again.');
+      return res;
+    };
+
+    // Escape user-typed text before putting it into innerHTML.
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    let authMode = 'login';
+    function showAuth(msg) {
+      document.getElementById('auth-loading').classList.add('hidden');
+      document.getElementById('auth-form-wrap').classList.remove('hidden');
+      document.getElementById('auth-overlay').classList.remove('hidden');
+      document.getElementById('auth-error').textContent = msg || '';
+    }
+
+    function toggleAuthMode() {
+      authMode = authMode === 'login' ? 'register' : 'login';
+      const reg = authMode === 'register';
+      document.getElementById('auth-subtitle').textContent = reg ? 'Create an account to keep your notes private.' : 'Log in to see your notes.';
+      document.getElementById('auth-submit').textContent = reg ? 'Create account' : 'Log in';
+      document.getElementById('auth-switch-text').textContent = reg ? 'Already have an account?' : 'New here?';
+      document.getElementById('auth-switch').textContent = reg ? 'Log in' : 'Create an account';
+      document.getElementById('auth-hint').classList.toggle('hidden', !reg);
+      document.getElementById('auth-password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+      document.getElementById('auth-password').setAttribute('minlength', reg ? '8' : '1');
+      document.getElementById('auth-error').textContent = '';
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      const btn = document.getElementById('auth-submit'), label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'One moment…';
+      document.getElementById('auth-error').textContent = '';
+      try {
+        const res = await fetch(authMode === 'login' ? '/api/auth/login' : '/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: document.getElementById('auth-username').value.trim(), password: document.getElementById('auth-password').value })
+        });
+        if (res.ok) { await startSession(await res.json()); return; }
+        const body = await res.json().catch(() => ({}));
+        document.getElementById('auth-error').textContent = typeof body.detail === 'string'
+          ? body.detail
+          : 'Username: 3–30 letters, numbers, or underscores. Password: at least 8 characters.';
+      } catch {
+        document.getElementById('auth-error').textContent = 'Could not reach the server. Please try again.';
+      } finally {
+        btn.disabled = false; btn.textContent = label;
+      }
+    }
+
+    function resetState() {
+      folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all';
+      activeNote = null; decryptedPlaintextCache = {}; clearTimeout(saveTimer);
+      document.getElementById('editor-container').classList.add('hidden');
+      document.getElementById('note-toolbar').classList.add('hidden');
+      document.getElementById('note-toolbar').classList.remove('flex');
+      document.getElementById('empty-state').classList.remove('hidden');
+      document.getElementById('search-input').value = '';
+    }
+
+    async function startSession(user) {
+      resetState();
+      document.getElementById('current-user').textContent = user.username;
+      document.getElementById('auth-password').value = '';
+      document.getElementById('auth-overlay').classList.add('hidden');
+      await loadFolders();
+      selectSmartFolder('all');
+    }
+
+    async function logout() {
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+      location.reload();
+    }
+
     let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, decryptedPlaintextCache = {}, saveTimer = null;
     const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -154,17 +258,21 @@
     }
 
     async function initApp() {
-      await loadFolders();
-      selectSmartFolder('all');
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) { await startSession(await res.json()); return; }
+      } catch {}
+      showAuth('');
     }
 
     async function loadFolders() {
       const res = await fetch('/api/folders');
+      if (!res.ok) return;
       folders = await res.json();
       document.getElementById('folders-list').innerHTML = folders.map(f => `
         <li>
           <button onclick="selectFolder(${f.id})" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center justify-between ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
-            <span class="truncate">📂 ${f.name}</span>
+            <span class="truncate">📂 ${esc(f.name)}</span>
           </button>
         </li>
       `).join('');
@@ -214,6 +322,7 @@
       const s = document.getElementById('search-input').value.trim();
       if (s) p.set('search', s);
       const res = await fetch(`/api/notes?${p.toString()}`);
+      if (!res.ok) return;
       notes = await res.json();
       renderNotesList();
     }
@@ -224,12 +333,12 @@
       container.innerHTML = notes.map(n => `
         <div onclick="openNote(${n.id})" class="p-3.5 cursor-pointer hover:bg-stone-50 transition ${activeNote && activeNote.id === n.id ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''}">
           <div class="flex items-center justify-between gap-2 mb-1">
-            <h4 class="font-semibold text-sm text-stone-800 truncate">${n.title || 'Untitled'}</h4>
+            <h4 class="font-semibold text-sm text-stone-800 truncate">${esc(n.title || 'Untitled')}</h4>
             <div class="flex items-center gap-1 shrink-0">
               ${n.is_global ? '🌐' : ''} ${n.is_encrypted ? '🔒' : ''} ${n.is_bookmarked ? '🔖' : ''}
             </div>
           </div>
-          <p class="text-xs text-stone-500 truncate">${n.note_type === 'todo' ? `✅ Todo List (${(n.todo_items || []).length}/${n.max_items_rule})` : (n.is_encrypted ? 'Encrypted' : (n.content || ''))}</p>
+          <p class="text-xs text-stone-500 truncate">${n.note_type === 'todo' ? `✅ Todo List (${(n.todo_items || []).length}/${n.max_items_rule})` : (n.is_encrypted ? 'Encrypted' : esc(n.content || ''))}</p>
         </div>
       `).join('');
     }
@@ -317,7 +426,7 @@
       document.getElementById('todo-count-badge').textContent = `${items.length} / ${activeNote.max_items_rule}`;
       document.getElementById('todo-items-list').innerHTML = items.length ? items.map((t, i) => `
         <li onclick="completeTodo(${i})" class="flex items-center justify-between px-3.5 py-2.5 bg-stone-50 hover:bg-emerald-50 border border-stone-200 rounded-lg cursor-pointer transition">
-          <span class="text-sm text-stone-800">${t}</span>
+          <span class="text-sm text-stone-800">${esc(t)}</span>
           <span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>
         </li>
       `).join('') : `<li class="text-xs text-stone-400 italic py-4 text-center">No pending todos.</li>`;

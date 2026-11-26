@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 try:
@@ -12,11 +12,23 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-class Folder(Base):
-    __tablename__ = "folders"
+class User(Base):
+    __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(100), nullable=False, unique=True)
+    username = Column(String(30), nullable=False, unique=True, index=True)  # stored lowercase
+    password_hash = Column(String(255), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), nullable=True)  # powers "active users" metrics
+
+
+class Folder(Base):
+    __tablename__ = "folders"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_folder_user_name"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
     folder_type = Column(String(30), default="regular", nullable=False)  # "regular", "todo", "quick"
     wallpaper = Column(String(255), default="default-paper", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
@@ -28,6 +40,7 @@ class Note(Base):
     __tablename__ = "notes"
 
     id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     folder_id = Column(Integer, ForeignKey("folders.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(200), nullable=False, default="Untitled Note")
 
