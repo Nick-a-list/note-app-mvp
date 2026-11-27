@@ -21,8 +21,11 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 - **Select several notes:** ⋯ → Select Notes, tick the notes, then Move, Bookmark, Global or Delete them all at once
 - **Recently Deleted:** deleting a note is instant and moves it to Recently Deleted, where it stays for 30 days. Read-only there; Recover puts it back in its folder (and All Notes), Delete Permanently asks first. Recover All / Delete All work when nothing is ticked
 - **Duplicate:** ⋯ menu, the menu under the selected note, or the bulk panel makes an independent copy ("Title copy") in the folder you are looking at. Bookmark and Global are not copied
-- **Backup:** Account Settings → download every note (including Recently Deleted) as Markdown files in a .zip, or as one JSON file. Notes are decrypted in the browser, so nothing readable leaves it except the file you save
-- **Change password:** Account Settings → change password. All notes are re-encrypted in the browser with the new key and saved in one all-or-nothing request; other devices are signed out
+- **Markdown formatting:** notes stay plain text; type Markdown (or use the formatting bar above the text) and press **Preview** to see it rendered. Supports headings, bold, italic, strikethrough, bullet and numbered lists, `- [ ]` checkboxes (tick them right in the preview), quotes, inline code, code blocks, rules and links (http, https and mailto only). Not supported: tables and nested lists. Anything that looks like HTML is shown as text, never run. Deleted notes can be previewed but not edited
+- **Settings (gear icon):** the gear next to Log out opens Settings with three tabs: General (sort notes by Last edited, Date created or Title A–Z, optionally reversed), Shortcuts and Account. Global and bookmarked notes always stay on top; Top 20 Most Used and Recently Deleted keep their own order. Sort and shortcut choices are saved in the browser, not the account
+- **Keyboard shortcuts** (Settings → Shortcuts, can be switched off): Alt+N new note, Alt+Shift+N new todo list, Alt+K search, Alt+[ and Alt+] show or hide the folders and notes columns, Alt+P Edit/Preview, Alt+, Settings, Ctrl/Cmd+B, I and K for bold, italic and link while typing, Esc closes menus and dialogs. The Alt combinations were picked to avoid keys browsers reserve; they are tested in Chrome/Chromium only and cannot be remapped yet
+- **Backup:** Settings → Account → download every note (including Recently Deleted) as Markdown files in a .zip, or as one JSON file. Notes are decrypted in the browser, so nothing readable leaves it except the file you save
+- **Change password:** Settings → Account → change password. All notes are re-encrypted in the browser with the new key and saved in one all-or-nothing request; other devices are signed out
 - **Login protection:** repeated wrong passwords lock the login for 15 minutes (per address and account, plus a looser limit per address and per account)
 - **Delete a folder:** hover a folder and click the trash icon; its notes go to Recently Deleted. The Quick Notes folder and your last folder can't be deleted
 - **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
@@ -57,6 +60,10 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 ├── requirements.txt
 └── vercel.json         # Vercel routing config
 ```
+
+## Known weaknesses
+
+- The page loads Tailwind CSS from a CDN. A compromised CDN script could read the in-memory encryption key, which weakens the end-to-end guarantee. Compiling the CSS at build time and serving it from the same origin (plus a strict Content-Security-Policy) would remove that risk. For the same reason Markdown is rendered by a small renderer inside the page rather than a CDN library.
 
 ## Run Locally
 
@@ -122,7 +129,7 @@ Encryption is always on and needs no setup.
 1. When you log in or sign up, your browser stretches your password (PBKDF2) into two separate values. One is a **login secret** that is sent to the server. The other is an **encryption key** that never leaves your browser.
 2. Note titles, note text, and todo items are encrypted with that key (AES-GCM) before they are sent. The server and database only ever hold scrambled text.
 3. The key lives only in the open tab. A new tab or a restarted browser asks for your password again to unlock your notes.
-4. Changing your password makes a new key, so the browser re-encrypts every note with it before saving. Download a backup from Account first if your notes matter to you; if you forget your password they cannot be recovered.
+4. Changing your password makes a new key, so the browser re-encrypts every note with it before saving. Download a backup from Settings → Account first if your notes matter to you; if you forget your password they cannot be recovered.
 
 What this means in practice:
 
@@ -149,6 +156,7 @@ The app deploys automatically to Vercel on every push to `main`. Set the environ
 ## Planned Features
 
 - Reminders for notes
-- Choose a default folder, or reopen the last-used folder
+- Phone-friendly layout
+- Throttling for sign-ups (login attempts are already limited)
 - Additional note types, such as grocery lists
 - Password reset (would need a recovery key, since a reset cannot restore encrypted notes)

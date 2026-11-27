@@ -68,6 +68,30 @@
     .drop-before { box-shadow: 0 -2px 0 0 #f59e0b; }
     .drop-after { box-shadow: 0 2px 0 0 #f59e0b; }
     .dragging { opacity: 0.4; }
+    /* Rendered Markdown */
+    .md-view { color: #292524; line-height: 1.65; overflow-wrap: anywhere; }
+    .md-view > :last-child { margin-bottom: 0; }
+    .md-view h1 { font-size: 1.65rem; font-weight: 700; margin: 0.2em 0 0.5em; }
+    .md-view h2 { font-size: 1.35rem; font-weight: 700; margin: 0.2em 0 0.5em; }
+    .md-view h3 { font-size: 1.15rem; font-weight: 700; margin: 0.2em 0 0.5em; }
+    .md-view h4, .md-view h5, .md-view h6 { font-size: 1rem; font-weight: 700; margin: 0.2em 0 0.4em; }
+    .md-view p { margin: 0 0 0.8em; }
+    .md-view ul, .md-view ol { margin: 0 0 0.8em 1.5em; }
+    .md-view ul { list-style: disc; }
+    .md-view ol { list-style: decimal; }
+    .md-view li { margin: 0.15em 0; }
+    .md-view li.task { list-style: none; margin-left: -1.5em; display: flex; gap: 0.55rem; align-items: flex-start; }
+    .md-view li.task input { margin-top: 0.38em; accent-color: #d97706; width: 1rem; height: 1rem; flex-shrink: 0; cursor: pointer; }
+    .md-view li.task input:disabled { cursor: default; }
+    .md-view li.task.done span { color: #a8a29e; text-decoration: line-through; }
+    .md-view blockquote { border-left: 3px solid #d6d3d1; padding-left: 0.9em; color: #57534e; margin: 0 0 0.8em; }
+    .md-view code { background: #f5f5f4; border-radius: 4px; padding: 0.1em 0.35em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+    .md-view pre { background: #f5f5f4; border-radius: 8px; padding: 0.8em 1em; overflow-x: auto; margin: 0 0 0.8em; }
+    .md-view pre code { background: none; padding: 0; }
+    .md-view a { color: #b45309; text-decoration: underline; }
+    .md-view hr { border: 0; border-top: 1px solid #d6d3d1; margin: 1em 0; }
+    .md-view del { color: #78716c; }
+    kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; background: #f5f5f4; border: 1px solid #d6d3d1; border-bottom-width: 2px; border-radius: 5px; padding: 0.05rem 0.35rem; color: #44403c; }
     /* The folders column and the notes column slide shut from the right edge and open again towards the right.
        Their contents keep a fixed width, so nothing re-wraps while the width animates. */
     .panel { overflow: hidden; flex-shrink: 0; }
@@ -128,7 +152,7 @@
       <p id="sync-note" class="text-stone-400 mb-1 min-h-[1rem]"></p>
       <p class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></p>
       <div class="flex items-center justify-between mt-1.5">
-        <button onclick="openAccount()" class="text-stone-300 hover:text-white hover:underline">Account Settings</button>
+        <button id="settings-btn" onclick="openSettings()" aria-label="Settings" title="Settings (Alt+,)" class="text-stone-300 hover:text-white p-0.5 -ml-0.5 rounded"><svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg></button>
         <button onclick="logout()" class="text-amber-400 hover:underline">Log out</button>
       </div>
     </div></div>
@@ -227,7 +251,21 @@
         <span id="lock-message"></span>
         <button id="lock-unlock-btn" onclick="unlockLegacyNote()" class="shrink-0 px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg">Unlock</button>
       </div>
-      <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave()" class="flex-1 w-full bg-white/90 backdrop-blur-sm p-4 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
+      <div id="content-card" class="flex-1 min-h-0 flex flex-col bg-white/90 backdrop-blur-sm rounded-xl border border-stone-200/80 shadow-sm">
+        <div id="md-bar" class="flex items-center gap-0.5 px-2.5 py-1.5 border-b border-stone-200/80">
+          <button id="md-bold" onclick="mdWrap('**', '**', 'bold text')" aria-label="Bold" title="Bold (Ctrl+B)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><b>B</b></button>
+          <button id="md-italic" onclick="mdWrap('*', '*', 'italic text')" aria-label="Italic" title="Italic (Ctrl+I)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><i class="font-serif">I</i></button>
+          <button id="md-heading" onclick="mdLines('heading')" aria-label="Heading" title="Heading (click again for a smaller one)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span class="font-semibold">H</span></button>
+          <button id="md-bullet" onclick="mdLines('bullet')" aria-label="Bulleted list" title="Bulleted list" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed">&bull;&thinsp;&ndash;</button>
+          <button id="md-check" onclick="mdLines('check')" aria-label="Checklist" title="Checklist" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path d="M7 10.2l2.2 2.2L13.2 7.6"/></svg></button>
+          <button id="md-quote" onclick="mdLines('quote')" aria-label="Quote" title="Quote" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5v9M8 7.5h8M8 10h8M8 12.5h5"/></svg></button>
+          <button id="md-code" onclick="mdCode()" aria-label="Code" title="Code" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span class="font-mono text-xs">&lt;/&gt;</span></button>
+          <button id="md-link" onclick="mdLink()" aria-label="Link" title="Link (Ctrl+K)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed">Link</button>
+          <button id="md-toggle" type="button" onclick="togglePreview()" aria-pressed="false" title="Switch between editing and the formatted view (Alt+P)" class="ml-auto h-7 px-3 rounded text-xs font-semibold border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-40">Preview</button>
+        </div>
+        <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave()" class="flex-1 min-h-0 w-full bg-transparent p-4 focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
+        <div id="note-preview" class="hidden flex-1 min-h-0 overflow-y-auto thin-scroll p-4 md-view" tabindex="0"></div>
+      </div>
 
       <div id="todo-container" class="hidden flex-1 flex flex-col bg-white/90 backdrop-blur-sm p-5 rounded-xl border border-stone-200 shadow-sm">
         <div class="flex items-center justify-between mb-4">
@@ -273,13 +311,44 @@
     </div>
   </div>
 
-  <!-- Account: backup and password -->
-  <div id="account-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeAccount()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto thin-scroll" role="dialog" aria-modal="true" aria-labelledby="account-title">
-      <div class="flex items-center justify-between px-6 pt-5 pb-3">
-        <h3 id="account-title" class="text-lg font-semibold text-stone-900">Account Settings</h3>
-        <button onclick="closeAccount()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
+  <!-- Settings -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeSettings()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] min-h-[28rem] overflow-y-auto thin-scroll" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="flex items-center justify-between px-6 pt-5 pb-2">
+        <h3 id="settings-title" class="text-lg font-semibold text-stone-900">Settings</h3>
+        <button onclick="closeSettings()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
       </div>
+      <div role="tablist" class="flex gap-1 px-6 border-b border-stone-200 mb-4">
+        <button role="tab" id="tabbtn-general" data-tab="general" onclick="showTab('general')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">General</button>
+        <button role="tab" id="tabbtn-shortcuts" data-tab="shortcuts" onclick="showTab('shortcuts')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Shortcuts</button>
+        <button role="tab" id="tabbtn-account" data-tab="account" onclick="showTab('account')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Account</button>
+      </div>
+
+      <div id="tab-general" role="tabpanel" class="px-6 pb-6">
+        <h4 class="text-sm font-semibold text-stone-800">Sort notes by</h4>
+        <div id="sort-options" role="radiogroup" aria-label="Sort notes by" class="mt-2 space-y-1">
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="edited" onchange="setSort(this.value)" class="accent-amber-500"> Last edited</label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="created" onchange="setSort(this.value)" class="accent-amber-500"> Date created</label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="title" onchange="setSort(this.value)" class="accent-amber-500"> Title (A–Z)</label>
+        </div>
+        <label class="flex items-center gap-2.5 mt-3 text-sm cursor-pointer"><input id="sort-reverse" type="checkbox" onchange="setReverse(this.checked)" class="accent-amber-500"> Reverse the order</label>
+        <p class="text-xs text-stone-500 mt-4 leading-relaxed">Global and bookmarked notes always stay at the top. Top 20 Most Used and Recently Deleted keep their own order. This is saved in this browser.</p>
+      </div>
+
+      <div id="tab-shortcuts" role="tabpanel" class="hidden px-6 pb-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h4 class="text-sm font-semibold text-stone-800">Keyboard shortcuts</h4>
+            <p class="text-xs text-stone-500 mt-0.5">Turn them off if they get in your way.</p>
+          </div>
+          <button id="shortcuts-switch" role="switch" aria-checked="true" aria-label="Keyboard shortcuts" onclick="toggleShortcuts()" class="relative w-10 h-6 rounded-full transition-colors shrink-0">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+          </button>
+        </div>
+        <ul id="shortcut-list" class="mt-4 divide-y divide-stone-100 text-sm"></ul>
+      </div>
+
+      <div id="tab-account" role="tabpanel" class="hidden">
       <section class="px-6 pb-5">
         <h4 class="text-sm font-semibold text-stone-800">Back up your notes</h4>
         <p class="text-xs text-stone-500 mt-1 mb-3 leading-relaxed">Download everything you have written, including Recently Deleted. Your notes are decrypted here in your browser, so the file is readable by anything; keep it somewhere safe.</p>
@@ -300,6 +369,7 @@
           <button id="pw-submit" type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg disabled:opacity-60">Change password</button>
         </form>
       </section>
+      </div>
     </div>
   </div>
 
@@ -319,6 +389,14 @@
     }
     const $ = id => document.getElementById(id);
     const FOLDER_ICON = '<svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>';
+
+    // ===================== Preferences (kept in this browser) =====================
+    const PREFS_KEY = 'notes_prefs';
+    let prefs = { sort: 'edited', reverse: false, shortcuts: true };
+    try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch {}
+    if (!['edited', 'created', 'title'].includes(prefs.sort)) prefs.sort = 'edited';
+    const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
+    const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
     // ===================== Folders and notes columns (slide open / closed) =====================
     const PANEL_KEY = 'notes_panels';
@@ -484,6 +562,7 @@
     let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, saveTimer = null;
     let loadSeq = 0, editSeq = 0, searchTimer = null, sessionGen = 0, migrationChecked = false, migrating = false;
     let viewWallpapers = {}, wallpapers = [], wallpapersLoaded = false;
+    let previewId = null;   // the note currently shown as formatted text instead of the editor
     let restoring = true, viewLoad = Promise.resolve(), checkNoteOnLoad = false;   // restoring: don't save the position while the last one is being re-opened
     let selecting = false, selectedIds = new Set(), menuOpenId = null, currentViewName = 'All Notes', moveIds = [];
     const isTrash = () => currentSmartFolder === 'deleted';
@@ -494,10 +573,10 @@
     function resetState() {
       restoring = true;
       folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all'; currentViewName = 'All Notes';
-      activeNote = null; clearTimeout(saveTimer); sessionGen++;
+      activeNote = null; previewId = null; clearTimeout(saveTimer); sessionGen++;
       selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
-      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeAccount();
+      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeSettings();
       $('search-input').value = '';
       $('sync-note').textContent = '';
       updateChrome();
@@ -760,7 +839,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeAccount(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -861,16 +940,26 @@
     }
 
     // Same ordering the server uses: global first, then bookmarked, then most recently updated.
+    // Global notes first, then bookmarked ones, then the order chosen in Settings.
     function compareNotes(a, b) {
-      return (b.is_global - a.is_global) || (b.is_bookmarked - a.is_bookmarked) || (Date.parse(b.updated_at) - Date.parse(a.updated_at));
+      const top = (b.is_global - a.is_global) || (b.is_bookmarked - a.is_bookmarked);
+      if (top) return top;
+      let d;
+      if (prefs.sort === 'title') d = (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
+      else if (prefs.sort === 'created') d = Date.parse(b.created_at) - Date.parse(a.created_at);
+      else d = Date.parse(b.updated_at) - Date.parse(a.updated_at);
+      if (prefs.reverse) d = -d;
+      return d || (Date.parse(b.updated_at) - Date.parse(a.updated_at)) || (b.id - a.id);
     }
+    // Top 20 Most Used and Recently Deleted have their own order, which the server decides.
+    function sortNotes(list) { return currentSmartFolder === 'most_used' || currentSmartFolder === 'deleted' ? list : list.sort(compareNotes); }
 
     // After a save, swap the saved note into the list we already have instead of re-downloading everything.
     function applySavedNoteToList(saved, forceReload) {
       const i = notes.findIndex(n => n.id === saved.id);
       if (forceReload || i === -1 || currentSmartFolder === 'most_used') { loadNotes(); return; }
       notes[i] = saved;
-      notes.sort(compareNotes);
+      sortNotes(notes);
       renderNotesList();
     }
 
@@ -883,7 +972,7 @@
       if (!res.ok) return;
       const list = await Promise.all((await res.json()).map(hydrate));
       if (mySeq !== loadSeq || gen !== sessionGen) return;   // a newer request has started; don't let this older answer overwrite it
-      notes = list;
+      notes = sortNotes(list);
       if (checkNoteOnLoad) { checkNoteOnLoad = false; if (activeNote && !list.some(n => n.id === activeNote.id)) activeNote = null; }
       selectedIds = new Set([...selectedIds].filter(id => notes.some(n => n.id === id)));
       renderNotesList(); updateChrome();
@@ -922,12 +1011,26 @@
         || (n.todo_items || []).some(t => t.toLowerCase().includes(q)));
     }
 
+    // Plain text for the list: the same note without #, **, - [ ] and so on.
+    function stripMarkdown(t) {
+      return String(t || '').slice(0, 800)
+        .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, ' ')
+        .replace(/^\s*(```|~~~)[^\n]*$/gm, ' ')
+        .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+        .replace(/^\s*>\s?/gm, '')
+        .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
+        .replace(/!?\[([^\]]*)\]\(([^)]*)\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\s|$|[.,;:!?])/g, '$1$2')
+        .replace(/\s+/g, ' ').trim();
+    }
+
     function notePreview(n) {
       if (n._lock === 'legacy') return 'Locked with an old passphrase';
       if (n._lock === 'failed') return 'Could not be decrypted';
       const left = n.deleted_at ? `${daysLeft(n)}d left · ` : '';
       if (n.note_type === 'todo') return `${left}Todo list · ${(n.todo_items || []).length}/${n.max_items_rule}`;
-      return left + (n.content || '').slice(0, 200);
+      return left + stripMarkdown(n.content).slice(0, 200);
     }
 
     function renderNotesList() {
@@ -1006,6 +1109,7 @@
     }
 
     function showNote(note) {
+      if (!activeNote || activeNote.id !== note.id) previewId = null;   // a different note opens in the editor
       activeNote = note;
       if (menuOpenId !== note.id) menuOpenId = null;
       const trashed = !!note.deleted_at;
@@ -1013,12 +1117,12 @@
       $('note-title').value = note.title;
       $('note-title').disabled = note._lock === 'failed' || trashed;
 
-      const cb = $('note-content'), tb = $('todo-container'), banner = $('lock-banner');
+      const cb = $('note-content'), card = $('content-card'), tb = $('todo-container'), banner = $('lock-banner');
       banner.classList.add('hidden'); banner.classList.remove('flex');
       if (note.note_type === 'todo') {
-        cb.classList.add('hidden'); tb.classList.remove('hidden'); renderTodoItems();
+        card.classList.add('hidden'); tb.classList.remove('hidden'); renderTodoItems();
       } else {
-        tb.classList.add('hidden'); cb.classList.remove('hidden');
+        tb.classList.add('hidden'); card.classList.remove('hidden');
         if (note._lock) {
           cb.value = ''; cb.disabled = true; cb.placeholder = '';
           $('lock-message').textContent = note._lock === 'legacy'
@@ -1030,6 +1134,7 @@
           cb.value = note.content; cb.disabled = trashed; cb.placeholder = 'Jot down your thoughts...';
         }
       }
+      syncEditorMode();
       renderNotesList(); applyCurrentWallpaper(); updateChrome();
     }
 
@@ -1303,10 +1408,10 @@
       } else if (action === 'bookmark' || action === 'unbookmark') {
         patchAll({ is_bookmarked: action === 'bookmark' });
         if (currentSmartFolder === 'bookmarks' && action === 'unbookmark') notes = notes.filter(n => !idSet.has(n.id));
-        notes.sort(compareNotes);
+        sortNotes(notes);
       } else if (action === 'global' || action === 'unglobal') {
         patchAll({ is_global: action === 'global' });
-        notes.sort(compareNotes); reload = true;   // global notes appear in every folder, so what's listed here may change
+        sortNotes(notes); reload = true;   // global notes appear in every folder, so what's listed here may change
       } else if (action === 'move') {
         patchAll({ folder_id: folderId });
         if (currentFolderId && folderId !== currentFolderId) notes = notes.filter(n => !(idSet.has(n.id) && !n.is_global));
@@ -1350,20 +1455,227 @@
     }
 
 
+
+    // ===================== Markdown =====================
+    // Notes stay plain text. This turns that text into formatted HTML for the Preview. All note text is escaped first and
+    // the only tags that can appear are the ones written below, so a note can never run code or load anything.
+    function renderMarkdown(src, readOnly) {
+      const lines = String(src || '').replace(/[\u0000\u0001]/g, '').replace(/\r\n?/g, '\n').split('\n');
+      const SAFE_URL = /^(https?:\/\/|mailto:)/i;
+      const emphasis = t => t
+        .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?=[^\w]|$)/g, '$1<strong>$2</strong>')
+        .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>')
+        .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?=[^\w]|$)/g, '$1<em>$2</em>')
+        .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>');
+      const inline = raw => {
+        const codes = [], links = [];
+        let t = raw.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+        t = esc(t);
+        const link = (url, labelHtml) => { links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${labelHtml}</a>`); return '\u0001' + (links.length - 1) + '\u0001'; };
+        t = t.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, label, url) => SAFE_URL.test(url) ? link(url, emphasis(label)) : m);
+        t = t.replace(/(^|[\s(])(https?:\/\/[^\s<]*[^\s<.,;:!?)\]'"])/g, (m, pre, url) => pre + link(url, url));
+        t = emphasis(t);
+        t = t.replace(/\u0001(\d+)\u0001/g, (_, i) => links[+i]);
+        return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
+      };
+      const isFence = l => /^\s*(```|~~~)/.test(l), isHr = l => /^\s*([-*_])(\s*\1){2,}\s*$/.test(l);
+      const isHeading = l => /^#{1,6}\s+\S/.test(l), isQuote = l => /^\s{0,3}>/.test(l), isItem = l => /^\s*([-*+]|\d+[.)])\s+\S/.test(l);
+      const isBlock = l => isFence(l) || isHr(l) || isHeading(l) || isQuote(l) || isItem(l);
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        if (isFence(line)) {
+          const fence = line.trim().slice(0, 3), buf = [];
+          for (i++; i < lines.length && !lines[i].trim().startsWith(fence); i++) buf.push(lines[i]);
+          i++;
+          out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`);
+        } else if (isHeading(line)) {
+          const m = /^(#{1,6})\s+(.*?)\s*$/.exec(line);
+          out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); i++;
+        } else if (isHr(line)) {
+          out.push('<hr>'); i++;
+        } else if (isQuote(line)) {
+          const buf = [];
+          for (; i < lines.length && isQuote(lines[i]); i++) buf.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
+          out.push(`<blockquote>${buf.map(inline).join('<br>')}</blockquote>`);
+        } else if (isItem(line)) {
+          const ordered = /^\s*\d/.test(line), items = [];
+          for (; i < lines.length && isItem(lines[i]) && /^\s*\d/.test(lines[i]) === ordered; i++) {
+            const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]), task = !ordered && /^\[( |x|X)\]\s+(.*)$/.exec(m[1]);
+            items.push(task
+              ? `<li class="task${task[1] === ' ' ? '' : ' done'}"><input type="checkbox" data-line="${i}" ${task[1] === ' ' ? '' : 'checked'} ${readOnly ? 'disabled' : ''}><span>${inline(task[2])}</span></li>`
+              : `<li>${inline(m[1])}</li>`);
+          }
+          out.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`);
+        } else {
+          const buf = [];
+          for (; i < lines.length && lines[i].trim() && (buf.length === 0 || !isBlock(lines[i])); i++) buf.push(lines[i]);
+          out.push(`<p>${buf.map(inline).join('<br>')}</p>`);
+        }
+      }
+      return out.join('\n');
+    }
+
+    const canEditText = () => !!activeNote && activeNote.note_type === 'regular' && !activeNote._lock && !activeNote.deleted_at && previewId !== activeNote.id;
+
+    // Shows either the editor or the formatted text, and keeps the formatting bar in step.
+    function syncEditorMode() {
+      const n = activeNote, regular = !!n && n.note_type === 'regular' && !n._lock, previewing = regular && previewId === n.id;
+      $('note-content').classList.toggle('hidden', previewing);
+      $('note-preview').classList.toggle('hidden', !previewing);
+      if (previewing) $('note-preview').innerHTML = renderMarkdown($('note-content').value, !!n.deleted_at);
+      const editable = canEditText();
+      document.querySelectorAll('.md-btn').forEach(b => { b.disabled = !editable; });
+      const t = $('md-toggle');
+      t.disabled = !regular; t.textContent = previewing ? 'Edit' : 'Preview'; t.setAttribute('aria-pressed', String(previewing));
+    }
+    function togglePreview() {
+      if (!activeNote || activeNote.note_type !== 'regular' || activeNote._lock) return;
+      previewId = previewId === activeNote.id ? null : activeNote.id;
+      syncEditorMode();
+      if (previewId === null) $('note-content').focus();
+    }
+    // Ticking a checkbox in the formatted view changes the "- [ ]" in the text and saves the note.
+    $('note-preview').addEventListener('click', e => {
+      const box = e.target.closest('input[data-line]');
+      if (!box || !activeNote || activeNote.deleted_at) return;
+      const ta = $('note-content'), rows = ta.value.replace(/\r\n?/g, '\n').split('\n'), at = +box.dataset.line;
+      const next = rows[at].replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[[ xX]\]/, (m, p) => p + (box.checked ? '[x]' : '[ ]'));
+      if (next === rows[at]) return;
+      rows[at] = next; ta.value = rows.join('\n'); activeNote.content = ta.value;
+      const keep = $('note-preview').scrollTop;
+      $('note-preview').innerHTML = renderMarkdown(ta.value, false); $('note-preview').scrollTop = keep;
+      debouncedSave();
+    });
+
+    // ---- the formatting bar: each button edits the text box, through the browser's own typing so Undo keeps working ----
+    function replaceText(ta, start, end, text, selStart, selEnd) {
+      ta.focus(); ta.setSelectionRange(start, end);
+      let ok = false;
+      try { ok = document.execCommand('insertText', false, text); } catch {}
+      if (!ok) { ta.setRangeText(text, start, end, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      ta.setSelectionRange(selStart, selEnd);
+    }
+    function mdWrap(pre, post, placeholder) {
+      if (!canEditText()) return;
+      const ta = $('note-content'), v = ta.value, s0 = ta.selectionStart, e0 = ta.selectionEnd, sel = v.slice(s0, e0);
+      if (sel && v.slice(s0 - pre.length, s0) === pre && v.slice(e0, e0 + post.length) === post) {          // already wrapped: take it off
+        replaceText(ta, s0 - pre.length, e0 + post.length, sel, s0 - pre.length, s0 - pre.length + sel.length);
+      } else if (sel.length >= pre.length + post.length && sel.startsWith(pre) && sel.endsWith(post)) {
+        const inner = sel.slice(pre.length, sel.length - post.length);
+        replaceText(ta, s0, e0, inner, s0, s0 + inner.length);
+      } else {
+        const text = sel || placeholder;
+        replaceText(ta, s0, e0, pre + text + post, s0 + pre.length, s0 + pre.length + text.length);
+      }
+    }
+    function mdCode() {
+      if (!canEditText()) return;
+      const ta = $('note-content'), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      if (!sel.includes('\n')) return mdWrap('`', '`', 'code');
+      replaceText(ta, ta.selectionStart, ta.selectionEnd, '```\n' + sel + '\n```', ta.selectionStart + 4, ta.selectionStart + 4 + sel.length);
+    }
+    function mdLink() {
+      if (!canEditText()) return;
+      const ta = $('note-content'), s0 = ta.selectionStart, e0 = ta.selectionEnd, label = ta.value.slice(s0, e0) || 'link text';
+      const text = `[${label}](https://)`;
+      replaceText(ta, s0, e0, text, s0 + label.length + 3, s0 + text.length - 1);   // leaves the address selected, ready to paste over
+    }
+    function mdLines(kind) {
+      if (!canEditText()) return;
+      const ta = $('note-content'), v = ta.value;
+      const start = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+      let end = v.indexOf('\n', ta.selectionEnd); if (end === -1) end = v.length;
+      const rows = v.slice(start, end).split('\n');
+      const mark = { bullet: /^(\s*)- (?!\[[ xX]\] )/, check: /^(\s*)- \[[ xX]\] /, quote: /^(\s*)> ?/ }[kind];
+      let out;
+      if (kind === 'heading') {   // none -> # -> ## -> ### -> none
+        out = rows.map(r => { const m = /^(#{1,6}) /.exec(r); const lvl = m ? m[1].length : 0; const body = m ? r.slice(m[0].length) : r; return lvl >= 3 ? body : '#'.repeat(lvl + 1) + ' ' + body; });
+      } else {
+        const add = { bullet: '- ', check: '- [ ] ', quote: '> ' }[kind];
+        const content = rows.filter(r => r.trim());
+        const allMarked = content.length > 0 && content.every(r => mark.test(r));
+        out = rows.map(r => !r.trim() ? r : allMarked ? r.replace(mark, '$1') : r.replace(/^(\s*)(?:- \[[ xX]\] |- |> )?/, '$1' + add));
+      }
+      const text = out.join('\n');
+      replaceText(ta, start, end, text, start, start + text.length);
+    }
+
+    // ===================== Keyboard shortcuts =====================
+    document.addEventListener('keydown', e => {
+      if (!prefs.shortcuts || e.isComposing || e.key === 'Escape') return;
+      if (!$('auth-overlay').classList.contains('hidden')) return;   // not signed in yet
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey && !e.shiftKey && e.target === $('note-content') && canEditText()) {
+        if (e.code === 'KeyB') { e.preventDefault(); mdWrap('**', '**', 'bold text'); }
+        else if (e.code === 'KeyI') { e.preventDefault(); mdWrap('*', '*', 'italic text'); }
+        else if (e.code === 'KeyK') { e.preventDefault(); mdLink(); }
+        return;
+      }
+      if (!e.altKey || mod) return;
+      const modalOpen = ['move-modal', 'wp-modal'].some(id => !$(id).classList.contains('hidden'));
+      if (e.code === 'Comma') { e.preventDefault(); if (settingsOpen()) closeSettings(); else if (!modalOpen) openSettings(); return; }
+      if (modalOpen || settingsOpen()) return;
+      const canCreate = !isTrash() && !selecting;
+      switch (e.code) {
+        case 'KeyN': e.preventDefault(); if (canCreate) createNewNote(e.shiftKey ? 'todo' : 'regular'); break;
+        case 'KeyK': e.preventDefault(); if (!panels.notes) setPanel('notes', true); $('search-input').focus(); $('search-input').select(); break;
+        case 'BracketLeft': e.preventDefault(); togglePanel('folders'); break;
+        case 'BracketRight': e.preventDefault(); togglePanel('notes'); break;
+        case 'KeyP': e.preventDefault(); togglePreview(); break;
+      }
+    });
+
     // ===================== Account: backup and change password =====================
     let pwBusy = false, exportBusy = false;
     const TAB_ID = Math.random().toString(36).slice(2);
     const nowStamp = () => new Date().toISOString().slice(0, 10);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-    function openAccount() {
+    function openSettings(tab) {
       $('pw-form').reset(); setPwStatus(''); $('export-status').textContent = '';
-      $('account-modal').classList.remove('hidden'); $('account-modal').classList.add('flex');
+      renderSettings(); showTab(tab || 'general');
+      $('settings-modal').classList.remove('hidden'); $('settings-modal').classList.add('flex');
     }
-    function closeAccount() {
+    function closeSettings() {
       if (pwBusy || exportBusy) return;
-      $('account-modal').classList.add('hidden'); $('account-modal').classList.remove('flex');
+      $('settings-modal').classList.add('hidden'); $('settings-modal').classList.remove('flex');
     }
+    const settingsOpen = () => !$('settings-modal').classList.contains('hidden');
+
+    function showTab(name) {
+      for (const t of ['general', 'shortcuts', 'account']) {
+        $('tab-' + t).classList.toggle('hidden', t !== name);
+        const b = $('tabbtn-' + t), on = t === name;
+        b.setAttribute('aria-selected', String(on));
+        b.className = 'px-3 py-2 text-sm font-medium -mb-px border-b-2 ' + (on ? 'border-amber-500 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800');
+      }
+    }
+
+    function renderSettings() {
+      document.querySelectorAll('#sort-options input').forEach(r => { r.checked = r.value === prefs.sort; });
+      $('sort-reverse').checked = prefs.reverse;
+      const sw = $('shortcuts-switch'), knob = sw.firstElementChild;
+      sw.setAttribute('aria-checked', String(prefs.shortcuts));
+      sw.className = 'relative w-10 h-6 rounded-full transition-colors shrink-0 ' + (prefs.shortcuts ? 'bg-amber-500' : 'bg-stone-300');
+      knob.style.transform = prefs.shortcuts ? 'translateX(1rem)' : 'translateX(0)';
+      const alt = IS_MAC ? '⌥' : 'Alt', mod = IS_MAC ? '⌘' : 'Ctrl';
+      const keys = (...k) => k.map(x => `<kbd>${x}</kbd>`).join(' + ');
+      const rows = [
+        ['New note', keys(alt, 'N')], ['New todo list', keys(alt, 'Shift', 'N')], ['Search notes', keys(alt, 'K')],
+        ['Show or hide folders', keys(alt, '[')], ['Show or hide notes', keys(alt, ']')], ['Edit / Preview', keys(alt, 'P')],
+        ['Open Settings', keys(alt, ',')], ['Bold (while typing)', keys(mod, 'B')], ['Italic (while typing)', keys(mod, 'I')],
+        ['Link (while typing)', keys(mod, 'K')], ['Close menus and dialogs', keys('Esc')],
+      ];
+      $('shortcut-list').innerHTML = rows.map(([label, k]) => `<li class="flex items-center justify-between py-2 ${prefs.shortcuts ? '' : 'opacity-50'}"><span>${label}</span><span class="shrink-0 ml-3">${k}</span></li>`).join('');
+    }
+    function setSort(v) { prefs.sort = v; savePrefs(); resortList(); }
+    function setReverse(on) { prefs.reverse = !!on; savePrefs(); resortList(); }
+    function toggleShortcuts() { prefs.shortcuts = !prefs.shortcuts; savePrefs(); renderSettings(); }
+    function resortList() { sortNotes(notes); renderNotesList(); }
     function setPwStatus(msg, kind) {
       const el = $('pw-status');
       el.textContent = msg;
