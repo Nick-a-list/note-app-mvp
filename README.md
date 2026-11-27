@@ -18,6 +18,10 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 - **Note actions:** the ⋯ menu (top right) moves, bookmarks or globals the open note; click the already-selected note (or its arrow) for the same actions in a menu that opens under it. Bookmark and Global show as small labels above the title; click one to remove it
 - **Select several notes:** ⋯ → Select Notes, tick the notes, then Move, Bookmark, Global or Delete them all at once
 - **Recently Deleted:** deleting a note is instant and moves it to Recently Deleted, where it stays for 30 days. Read-only there; Recover puts it back in its folder (and All Notes), Delete Permanently asks first. Recover All / Delete All work when nothing is ticked
+- **Duplicate:** ⋯ menu, the menu under the selected note, or the bulk panel makes an independent copy ("Title copy") in the folder you are looking at. Bookmark and Global are not copied
+- **Backup:** Account → download every note (including Recently Deleted) as Markdown files in a .zip, or as one JSON file. Notes are decrypted in the browser, so nothing readable leaves it except the file you save
+- **Change password:** Account → change password. All notes are re-encrypted in the browser with the new key and saved in one all-or-nothing request; other devices are signed out
+- **Login protection:** repeated wrong passwords lock the login for 15 minutes (per address and account, plus a looser limit per address and per account)
 - **Delete a folder:** hover a folder and click the trash icon; its notes go to Recently Deleted. The Quick Notes folder and your last folder can't be deleted
 - **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
 - **Automatic end-to-end encryption:** note titles, text, and todo items are encrypted in the browser before they are saved. There is nothing to switch on, see [How encryption works](#how-encryption-works)
@@ -86,8 +90,9 @@ Tests use an in-memory SQLite database, so they don't touch any real data.
 |---|---|---|
 | GET | `/api/health` | Health check |
 | POST | `/api/auth/register` | Create an account (also logs you in) |
-| POST | `/api/auth/login` | Log in |
+| POST | `/api/auth/login` | Log in (429 after too many failed attempts) |
 | POST | `/api/auth/logout` | Log out |
+| POST | `/api/auth/change-password` | Change the password: sends the new login secret and every note re-encrypted, applied together or not at all (409 if any note changed meanwhile). Signs out other devices |
 | POST | `/api/auth/upgrade` | One-time switch of an older account to the current login method |
 | GET | `/api/auth/me` | Current user (401 if not logged in) |
 | GET | `/api/admin/stats` | Owner-only usage totals (needs the `X-Admin-Token` header) |
@@ -115,6 +120,7 @@ Encryption is always on and needs no setup.
 1. When you log in or sign up, your browser stretches your password (PBKDF2) into two separate values. One is a **login secret** that is sent to the server. The other is an **encryption key** that never leaves your browser.
 2. Note titles, note text, and todo items are encrypted with that key (AES-GCM) before they are sent. The server and database only ever hold scrambled text.
 3. The key lives only in the open tab. A new tab or a restarted browser asks for your password again to unlock your notes.
+4. Changing your password makes a new key, so the browser re-encrypts every note with it before saving. Download a backup from Account first if your notes matter to you; if you forget your password they cannot be recovered.
 
 What this means in practice:
 
@@ -144,4 +150,3 @@ The app deploys automatically to Vercel on every push to `main`. Set the environ
 - Choose a default folder, or reopen the last-used folder
 - Additional note types, such as grocery lists
 - Password reset (would need a recovery key, since a reset cannot restore encrypted notes)
-- Login rate limiting

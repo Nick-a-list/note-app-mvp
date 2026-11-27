@@ -20,6 +20,20 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     last_seen_at = Column(DateTime(timezone=True), nullable=True)  # powers "active users" metrics
+    # Goes up by one whenever the password changes. Every login cookie carries the number it was issued with,
+    # so changing the password signs out all other devices (they still hold the old encryption key).
+    session_epoch = Column(Integer, default=0, nullable=False, server_default="0")
+
+
+class LoginThrottle(Base):
+    """Counts failed log-ins so guessing a password gets slower and then stops. Kept in the database because
+    the app runs as short-lived serverless functions that can't remember anything between requests."""
+    __tablename__ = "login_throttle"
+
+    key = Column(String(120), primary_key=True)          # e.g. "pair:<ip>:<username>"
+    fails = Column(Integer, default=0, nullable=False)
+    window_start = Column(DateTime(timezone=True), nullable=False)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
 
 
 class Folder(Base):

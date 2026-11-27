@@ -1,3 +1,4 @@
+from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
@@ -668,3 +669,155 @@ def test_existing_database_gets_deleted_at_and_keeps_notes():
     assert "deleted_at" in {c["name"] for c in insp.get_columns("notes")}
     with old.begin() as conn:
         assert conn.execute(text("SELECT title, deleted_at FROM notes")).one() == ("Keep me", None)
+
+
+# ---------- Password guessing is slowed down, and changing the password ----------
+
+def test_repeated_wrong_passwords_lock_the_login_for_a_while(client):
+    c = TestClient(app)
+    for _ in range(10):
+        assert c.post("/api/auth/login", json={"username": "alice", "password": "wrong"}).status_code == 401
+    locked = c.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+    assert locked.status_code == 429          # even the right password is refused while locked
+    assert "Too many failed attempts" in locked.json()["detail"]
+    assert int(locked.headers["Retry-After"]) > 0
+
+
+def test_lockout_does_not_reveal_whether_the_username_exists():
+    c = TestClient(app)
+    codes = [c.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code for _ in range(11)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429
+
+
+def test_a_successful_login_resets_the_counter(client):
+    c = TestClient(app)
+    for _ in range(9):
+        c.post("/api/auth/login", json={"username": "alice", "password": "wrong"})
+    assert c.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 200
+    for _ in range(9):
+        assert c.post("/api/auth/login", json={"username": "alice", "password": "wrong"}).status_code == 401
+
+
+def test_lockout_ends_after_the_wait(client):
+    from . import index
+    c = TestClient(app)
+    for _ in range(10):
+        c.post("/api/auth/login", json={"username": "alice", "password": "wrong"})
+    assert c.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 429
+    db = TestingSessionLocal()
+    from .models import LoginThrottle, utc_now
+    for row in db.query(LoginThrottle).all():
+        row.locked_until = utc_now() - timedelta(seconds=1)
+    db.commit(); db.close()
+    assert c.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 200
+
+
+def test_one_address_cannot_lock_everyone_out_of_a_single_account():
+    make_user("bob")
+    attacker = TestClient(app)
+    for _ in range(10):
+        attacker.post("/api/auth/login", json={"username": "bob", "password": "wrong"})
+    assert attacker.post("/api/auth/login", json={"username": "bob", "password": "password123"}).status_code == 429
+    # a different address (simulated with the forwarded header on a "serverless" app) still gets in
+    from . import index
+    index.is_serverless = True
+    try:
+        other = TestClient(app)
+        ok = other.post("/api/auth/login", json={"username": "bob", "password": "password123"}, headers={"x-forwarded-for": "203.0.113.9"})
+        assert ok.status_code == 200
+    finally:
+        index.is_serverless = False
+
+
+def _note(client, folder_id, title, content="body", **extra):
+    r = client.post("/api/notes", json={"folder_id": folder_id, "title": title, "content": content, **extra})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _change(client, notes, current="password123", new="newpassword456"):
+    return client.post("/api/auth/change-password", json={"current_password": current, "new_password": new, "notes": notes})
+
+
+def test_change_password_swaps_login_and_reencrypted_notes_together(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    a, b = _note(client, fid, "A", "alpha"), _note(client, fid, "B", "beta")
+    client.delete(f"/api/notes/{b['id']}")   # a trashed note must be included as well
+    before = {n["id"]: n["updated_at"] for n in (client.get(f"/api/notes/{a['id']}").json(), client.get("/api/notes?smart_folder=deleted").json()[0])}
+    res = _change(client, [
+        {"id": a["id"], "base_updated_at": before[a["id"]], "title": "A2", "content": "alpha2", "todo_items": []},
+        {"id": b["id"], "base_updated_at": before[b["id"]], "title": "B2", "content": "beta2"},
+    ])
+    assert res.status_code == 204, res.text
+    assert client.get("/api/auth/me").status_code == 200   # this session carries on
+    after = client.get(f"/api/notes/{a['id']}").json()
+    assert (after["title"], after["content"]) == ("A2", "alpha2")
+    assert after["updated_at"] == before[a["id"]]           # not counted as an edit
+    assert client.get("/api/notes?smart_folder=deleted").json()[0]["title"] == "B2"
+    fresh = TestClient(app)
+    assert fresh.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 401
+    assert fresh.post("/api/auth/login", json={"username": "alice", "password": "newpassword456"}).status_code == 200
+
+
+def test_change_password_signs_out_other_devices(client):
+    other = TestClient(app)
+    assert other.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 200
+    assert other.get("/api/folders").status_code == 200
+    assert _change(client, []).status_code == 204
+    assert other.get("/api/folders").status_code == 401     # its encryption key is out of date
+    assert other.get("/api/auth/me").status_code == 401
+    assert client.get("/api/folders").status_code == 200
+
+
+def test_change_password_rules(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = _note(client, fid, "A")
+    ts = client.get(f"/api/notes/{n['id']}").json()["updated_at"]
+    item = {"id": n["id"], "base_updated_at": ts, "title": "X"}
+    assert _change(client, [item], current="wrong-secret").status_code == 401
+    assert _change(client, [item], new="password123").status_code == 400                    # same password
+    assert _change(client, [item], new="short").status_code == 422
+    assert _change(client, []).status_code == 409                                           # a note was left out
+    assert _change(client, [item, {"id": 99999, "base_updated_at": ts}]).status_code == 409   # someone else's / unknown note
+    assert _change(client, [item, item]).status_code == 422                                 # duplicate
+    client.put(f"/api/notes/{n['id']}", json={"content": "edited elsewhere"})
+    assert _change(client, [item]).status_code == 409                                       # note changed since it was read
+    # nothing changed through all of that: old password still works, note untouched
+    assert client.get(f"/api/notes/{n['id']}").json()["title"] == "A"
+    assert TestClient(app).post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 200
+
+
+def test_change_password_cannot_touch_another_accounts_notes(client):
+    bob = make_user("bob")
+    bfid = bob.get("/api/folders").json()[0]["id"]
+    bn = _note(bob, bfid, "Bob secret")
+    ts = bob.get(f"/api/notes/{bn['id']}").json()["updated_at"]
+    assert _change(client, [{"id": bn["id"], "base_updated_at": ts, "title": "hacked"}]).status_code == 409
+    assert bob.get(f"/api/notes/{bn['id']}").json()["title"] == "Bob secret"
+
+
+def test_wrong_current_password_when_changing_counts_towards_the_lockout(client):
+    for _ in range(10):
+        assert _change(client, [], current="wrong-secret").status_code == 401
+    assert _change(client, []).status_code == 429
+
+
+def test_existing_database_gets_session_epoch_and_old_cookies_keep_working():
+    old = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    with old.begin() as conn:
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(30) NOT NULL, password_hash VARCHAR(255) NOT NULL, created_at DATETIME, last_seen_at DATETIME)"))
+        conn.execute(text("INSERT INTO users (id, username, password_hash) VALUES (1, 'old', 'x')"))
+    init_schema(old)
+    cols = {c["name"] for c in inspect(old).get_columns("users")}
+    assert "session_epoch" in cols and inspect(old).has_table("login_throttle")
+    with old.begin() as conn:
+        assert conn.execute(text("SELECT session_epoch FROM users WHERE id = 1")).scalar() == 0
+
+
+def test_opening_a_note_does_not_count_as_an_edit(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = _note(client, fid, "A")
+    first = client.get(f"/api/notes/{n['id']}").json()
+    second = client.get(f"/api/notes/{n['id']}").json()
+    assert second["view_count"] == first["view_count"] + 1
+    assert second["updated_at"] == first["updated_at"] == n["updated_at"]

@@ -23,6 +23,21 @@ class UpgradeRequest(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
+class ReencryptedNote(BaseModel):
+    """One note, re-encrypted in the browser with the key made from the new password."""
+    id: int
+    base_updated_at: datetime   # the version the browser started from; refused if the note has changed since
+    title: Optional[str] = Field(None, max_length=3000)
+    content: Optional[str] = None
+    todo_items: Optional[List[str]] = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)   # login secrets made in the browser
+    new_password: str = Field(..., min_length=8, max_length=128)
+    notes: List[ReencryptedNote] = Field(..., max_length=20000)        # every note the account has, trashed ones too
+
+
 class UserResponse(BaseModel):
     id: int
     username: str

@@ -117,9 +117,10 @@
     </div>
     <div class="px-4 pb-4"><div class="pt-3 mt-3 border-t border-stone-800 text-xs">
       <p id="sync-note" class="text-stone-400 mb-1 min-h-[1rem]"></p>
-      <div class="flex items-center justify-between">
-        <span class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></span>
-        <button onclick="logout()" class="text-amber-400 hover:underline shrink-0 ml-2">Log out</button>
+      <p class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></p>
+      <div class="flex items-center justify-between mt-1.5">
+        <button onclick="openAccount()" class="text-stone-300 hover:text-white hover:underline">Account</button>
+        <button onclick="logout()" class="text-amber-400 hover:underline">Log out</button>
       </div>
     </div></div>
   </aside>
@@ -157,6 +158,7 @@
           </button>
           <div id="more-menu" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-30 text-sm" role="menu">
             <button id="menu-move" onclick="menuAction('move')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Move to…</span></button>
+            <button id="menu-duplicate" onclick="menuAction('duplicate')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Duplicate</span></button>
             <button id="menu-bookmark" onclick="menuAction('bookmark')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Bookmark</span><span id="menu-bookmark-check" class="text-amber-600 font-semibold"></span></button>
             <button id="menu-global" onclick="menuAction('global')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Global</span><span id="menu-global-check" class="text-amber-600 font-semibold"></span></button>
             <div class="my-1.5 border-t border-stone-200"></div>
@@ -247,6 +249,36 @@
     </div>
   </div>
 
+  <!-- Account: backup and password -->
+  <div id="account-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeAccount()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto thin-scroll" role="dialog" aria-modal="true" aria-labelledby="account-title">
+      <div class="flex items-center justify-between px-6 pt-5 pb-3">
+        <h3 id="account-title" class="text-lg font-semibold text-stone-900">Account</h3>
+        <button onclick="closeAccount()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <section class="px-6 pb-5">
+        <h4 class="text-sm font-semibold text-stone-800">Back up your notes</h4>
+        <p class="text-xs text-stone-500 mt-1 mb-3 leading-relaxed">Download everything you have written, including Recently Deleted. Your notes are decrypted here in your browser, so the file is readable by anything; keep it somewhere safe.</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="export-zip-btn" onclick="exportNotes('zip')" class="px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-50">Markdown files (.zip)</button>
+          <button id="export-json-btn" onclick="exportNotes('json')" class="px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-50">JSON file</button>
+        </div>
+        <p id="export-status" class="text-xs mt-2 min-h-[1rem] text-stone-500" role="status"></p>
+      </section>
+      <section class="px-6 pt-5 pb-6 border-t border-stone-200">
+        <h4 class="text-sm font-semibold text-stone-800">Change password</h4>
+        <p class="text-xs text-stone-500 mt-1 mb-3 leading-relaxed">Your password protects your notes, so they are all re-encrypted in this browser with the new one and saved at once. Other devices are signed out. If you forget the new password your notes cannot be recovered.</p>
+        <form id="pw-form" onsubmit="changePassword(event)" class="space-y-2.5">
+          <input id="pw-current" type="password" placeholder="Current password" autocomplete="current-password" required maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+          <input id="pw-new" type="password" placeholder="New password (at least 8 characters)" autocomplete="new-password" required minlength="8" maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+          <input id="pw-again" type="password" placeholder="New password again" autocomplete="new-password" required maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+          <p id="pw-status" class="text-xs min-h-[1.25rem] text-stone-500" role="status"></p>
+          <button id="pw-submit" type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg disabled:opacity-60">Change password</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
   <script>
     // If the server ever says "not logged in" (e.g. the session expired), show the login screen.
     const _fetch = window.fetch.bind(window);
@@ -271,7 +303,7 @@
     const enc = new TextEncoder(), dec = new TextDecoder();
     const KDF_ITERATIONS = 300000;
     const SEAL_RE = /^e1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/;
-    let cryptoKey = null;
+    let cryptoKey = null, keyB64 = null, keyChanging = false;   // keyB64: the same key as text, to check a typed password against
 
     function bytesToB64(bytes) {
       let s = '';
@@ -299,11 +331,12 @@
     }
     const importNoteKey = keyBytes => crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 
-    async function seal(text) {
+    async function sealWith(key, text) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(text)));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text)));
       return 'e1.' + toB64Url(iv) + '.' + toB64Url(ct);
     }
+    const seal = text => sealWith(cryptoKey, text);
     // Returns { text, plain } where plain means "was stored unencrypted" (older notes), or { failed: true }.
     async function unseal(value) {
       if (!value) return { text: '', plain: false };
@@ -383,7 +416,7 @@
           }
         }
         if (res.ok) {
-          cryptoKey = await importNoteKey(d.keyBytes);
+          cryptoKey = await importNoteKey(d.keyBytes); keyB64 = bytesToB64(d.keyBytes);
           try { sessionStorage.setItem('notes_key', JSON.stringify({ u: username.toLowerCase(), k: bytesToB64(d.keyBytes) })); } catch {}
           await startSession(await res.json());
           return;
@@ -413,7 +446,7 @@
       activeNote = null; clearTimeout(saveTimer); sessionGen++;
       selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
-      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal();
+      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeAccount();
       $('search-input').value = '';
       $('sync-note').textContent = '';
       updateChrome();
@@ -443,7 +476,7 @@
           try {
             const saved = JSON.parse(sessionStorage.getItem('notes_key') || 'null');
             if (saved && saved.u === user.username) {
-              cryptoKey = await importNoteKey(b64ToBytes(saved.k));
+              cryptoKey = await importNoteKey(b64ToBytes(saved.k)); keyB64 = saved.k;
               await startSession(user);
               return;
             }
@@ -650,7 +683,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeAccount(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -787,7 +820,7 @@
       const gen = sessionGen;
       try {
         for (let i = 0; i < todo.length; i++) {
-          if (gen !== sessionGen) return;
+          if (gen !== sessionGen || keyChanging) return;
           const n = todo[i];
           if (activeNote && activeNote.id === n.id) continue;   // it gets encrypted the next time it is saved
           $('sync-note').textContent = `Encrypting your notes… ${i + 1}/${todo.length}`;
@@ -854,7 +887,7 @@
       const b = (label, act, extra = '') => `<button onclick="event.stopPropagation(); rowAction('${act}')" class="flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-stone-200 bg-white hover:bg-stone-100 ${extra}">${label}</button>`;
       const items = n.deleted_at
         ? b('Recover', 'recover') + b(TRASH_ICON + 'Delete Permanently', 'purge', 'text-rose-600 font-medium')
-        : b('Move', 'move') + b(n.is_bookmarked ? 'Remove Bookmark' : 'Bookmark', n.is_bookmarked ? 'unbookmark' : 'bookmark')
+        : b('Move', 'move') + (n._lock ? '' : b('Duplicate', 'duplicate')) + b(n.is_bookmarked ? 'Remove Bookmark' : 'Bookmark', n.is_bookmarked ? 'unbookmark' : 'bookmark')
           + b(n.is_global ? 'Remove Global' : 'Global', n.is_global ? 'unglobal' : 'global') + b(TRASH_ICON + 'Delete', 'delete', 'text-rose-600 font-medium');
       return `<div id="row-menu-${n.id}" class="flex flex-wrap gap-1.5 px-3.5 pb-3 pt-0.5 bg-amber-50/80 border-l-4 border-amber-500">${items}</div>`;
     }
@@ -927,7 +960,7 @@
     }
 
     async function saveActiveNote(refreshList = true) {
-      if (!activeNote || activeNote._lock === 'failed' || activeNote.deleted_at) return;
+      if (!activeNote || activeNote._lock === 'failed' || activeNote.deleted_at || keyChanging) return;
       const note = activeNote, id = note.id, seq = ++editSeq;
       const titleText = $('note-title').value;
       const isRegular = note.note_type === 'regular' && !note._lock;
@@ -1025,6 +1058,7 @@
       $('more-wrap').classList.toggle('hidden', selecting);
       $('delete-btn').classList.toggle('hidden', !live); $('delete-btn').classList.toggle('flex', live);
       for (const id of ['menu-move', 'menu-bookmark', 'menu-global']) $(id).disabled = !live;
+      $('menu-duplicate').disabled = !live || !!activeNote._lock;
       $('menu-bookmark-check').textContent = live && activeNote.is_bookmarked ? '✓' : '';
       $('menu-global-check').textContent = live && activeNote.is_global ? '✓' : '';
       $('create-btns').classList.toggle('hidden', isTrash() || selecting);
@@ -1066,6 +1100,7 @@
       const n = activeNote;
       if (!n || n.deleted_at) return;
       if (act === 'move') openMoveModal([n.id]);
+      else if (act === 'duplicate') await duplicateNotes([n.id]);
       else if (act === 'bookmark') await runAction([n.id], n.is_bookmarked ? 'unbookmark' : 'bookmark');
       else if (act === 'global') await runAction([n.id], n.is_global ? 'unglobal' : 'global');
     }
@@ -1085,6 +1120,7 @@
       const n = activeNote;
       if (!n) return;
       if (act === 'move') { menuOpenId = null; renderNotesList(); openMoveModal([n.id]); return; }
+      if (act === 'duplicate') { menuOpenId = null; renderNotesList(); await duplicateNotes([n.id]); return; }
       if (act === 'purge' && !confirmPurge(1)) return;
       await runAction([n.id], act);
     }
@@ -1124,6 +1160,7 @@
       } else {
         const allBm = n > 0 && sel.every(x => x.is_bookmarked), allGl = n > 0 && sel.every(x => x.is_global);
         $('bulk-buttons').innerHTML = btn('Move to…', 'bulkMove()', !n)
+          + btn('Duplicate', 'bulkDuplicate()', !n)
           + btn(allBm ? 'Remove Bookmark' : 'Bookmark', `bulkAct('${allBm ? 'unbookmark' : 'bookmark'}')`, !n)
           + btn(allGl ? 'Remove Global' : 'Global', `bulkAct('${allGl ? 'unglobal' : 'global'}')`, !n)
           + btn(TRASH_ICON + 'Delete', "bulkAct('delete')", !n, 'text-rose-600');
@@ -1137,6 +1174,12 @@
       if (action === 'purge' && !confirmPurge(ids.length)) return;
       exitSelectMode();
       await runAction(ids, action);
+    }
+    async function bulkDuplicate() {
+      const ids = selectedList().map(n => n.id);
+      if (!ids.length) return;
+      exitSelectMode();
+      await duplicateNotes(ids);
     }
     function bulkMove() { const ids = selectedList().map(n => n.id); if (ids.length) openMoveModal(ids); }
 
@@ -1196,6 +1239,213 @@
       }
       if (reload) loadNotes();
       return true;
+    }
+
+    // ---- Duplicate: an independent copy ("Title copy") that lands in the folder you are looking at ----
+    async function duplicateNotes(ids) {
+      const wanted = ids.map(id => notes.find(n => n.id === id) || (activeNote && activeNote.id === id ? activeNote : null)).filter(n => n && !n.deleted_at);
+      const copyable = wanted.filter(n => !n._lock);
+      if (!copyable.length) { alert("Notes that are locked or can't be decrypted can't be duplicated."); return; }
+      // The list shows newest first, so copy from the bottom up: the copies then keep the same order as their originals.
+      const order = copyable.map(n => n.id), made = [];
+      for (const n of [...copyable].sort((a, b) => notes.findIndex(x => x.id === b.id) - notes.findIndex(x => x.id === a.id))) {
+        const title = `${n.title || 'Untitled'} copy`.slice(0, 1000);
+        const body = { folder_id: currentFolderId || n.folder_id, title: await seal(title), note_type: n.note_type, max_items_rule: n.max_items_rule || 10, todo_items: await Promise.all((n.todo_items || []).map(seal)) };
+        if (n.note_type === 'regular') body.content = await seal(n.content || '');
+        if (n.wallpaper) body.wallpaper = n.wallpaper;
+        const res = await postJson('/api/notes', body);
+        if (!res.ok) { const e = await res.json().catch(() => ({})); alert(typeof e.detail === 'string' ? e.detail : 'Could not duplicate that note.'); break; }
+        made.push({ ...(await res.json()), title, content: n.note_type === 'regular' ? (n.content || '') : '', todo_items: [...(n.todo_items || [])], _lock: null, _needsSeal: false });
+      }
+      if (!made.length) return;
+      menuOpenId = null;
+      if (made.length === 1 && !selecting) showNote(made[0]);
+      loadNotes();
+      return order.length;
+    }
+
+
+    // ===================== Account: backup and change password =====================
+    let pwBusy = false, exportBusy = false;
+    const TAB_ID = Math.random().toString(36).slice(2);
+    const nowStamp = () => new Date().toISOString().slice(0, 10);
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    function openAccount() {
+      $('pw-form').reset(); setPwStatus(''); $('export-status').textContent = '';
+      $('account-modal').classList.remove('hidden'); $('account-modal').classList.add('flex');
+    }
+    function closeAccount() {
+      if (pwBusy || exportBusy) return;
+      $('account-modal').classList.add('hidden'); $('account-modal').classList.remove('flex');
+    }
+    function setPwStatus(msg, kind) {
+      const el = $('pw-status');
+      el.textContent = msg;
+      el.className = 'text-xs min-h-[1.25rem] ' + (kind === 'error' ? 'text-rose-600' : kind === 'ok' ? 'text-emerald-600' : 'text-stone-500');
+    }
+
+    // Every note this account has, readable, with the key we hold now (Recently Deleted included).
+    async function fetchEverything() {
+      const [a, b] = await Promise.all([fetch('/api/notes?smart_folder=all'), fetch('/api/notes?smart_folder=deleted')]);
+      if (!a.ok || !b.ok) throw new Error('Could not read your notes.');
+      const live = await Promise.all((await a.json()).map(hydrate)), trash = await Promise.all((await b.json()).map(hydrate));
+      return { live, trash };
+    }
+
+    async function flushPendingSave() {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await saveActiveNote(false); }
+      while (migrating) await sleep(150);   // let any background encryption of old notes finish first
+    }
+
+    async function changePassword(e) {
+      e.preventDefault();
+      if (pwBusy) return;
+      const cur = $('pw-current').value, next = $('pw-new').value, again = $('pw-again').value, btn = $('pw-submit');
+      const username = $('current-user').textContent;
+      if (next.length < 8) return setPwStatus('The new password must be at least 8 characters.', 'error');
+      if (next !== again) return setPwStatus('The two new passwords do not match.', 'error');
+      if (next === cur) return setPwStatus('Choose a password that is different from the current one.', 'error');
+      pwBusy = true; keyChanging = true; btn.disabled = true;
+      try {
+        setPwStatus('Checking your current password…');
+        const oldD = await deriveFromPassword(username, cur);
+        if (keyB64 && bytesToB64(oldD.keyBytes) !== keyB64) return setPwStatus('Current password is incorrect.', 'error');
+        const newD = await deriveFromPassword(username, next), newKey = await importNoteKey(newD.keyBytes);
+
+        setPwStatus('Reading your notes…');
+        keyChanging = false; await flushPendingSave(); keyChanging = true;
+        const { live, trash } = await fetchEverything();
+        const all = [...live, ...trash], broken = all.filter(n => n._lock === 'failed').length;
+        if (broken && !confirm(`${broken} note${broken === 1 ? '' : 's'} can't be decrypted with your current password and will stay locked. Change the password anyway?`)) return setPwStatus('');
+
+        setPwStatus(`Re-encrypting ${all.length} note${all.length === 1 ? '' : 's'}…`);
+        const notesOut = await Promise.all(all.map(async n => {
+          const item = { id: n.id, base_updated_at: n.updated_at };
+          if (n._lock) return item;   // locked notes aren't ours to re-encrypt: they stay as they are
+          item.title = await sealWith(newKey, n.title);
+          if (n.note_type === 'regular') item.content = await sealWith(newKey, n.content || '');
+          item.todo_items = await Promise.all((n.todo_items || []).map(t => sealWith(newKey, t)));
+          return item;
+        }));
+
+        setPwStatus('Saving…');
+        const res = await postJson('/api/auth/change-password', { current_password: oldD.secret, new_password: newD.secret, notes: notesOut });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          return setPwStatus(res.status === 413 ? 'You have too many notes to change the password in one go. Delete a few and try again.' : (typeof body.detail === 'string' ? body.detail : 'Could not change the password. Nothing was changed.'), 'error');
+        }
+        cryptoKey = newKey; keyB64 = bytesToB64(newD.keyBytes);
+        try { sessionStorage.setItem('notes_key', JSON.stringify({ u: username.toLowerCase(), k: keyB64 })); } catch {}
+        try { new BroadcastChannel('notes-auth').postMessage({ type: 'key-changed', from: TAB_ID }); } catch {}   // other tabs of this browser must ask for the password again
+        $('pw-form').reset();
+        setPwStatus('Password changed. Your notes were re-encrypted, and other devices were signed out.', 'ok');
+        loadNotes();
+      } catch {
+        setPwStatus('Something went wrong. Nothing was changed. Please try again.', 'error');
+      } finally {
+        pwBusy = false; keyChanging = false; btn.disabled = false;
+      }
+    }
+    // Another tab changed the password: its key is out of date here, so ask for the password again.
+    try {
+      new BroadcastChannel('notes-auth').onmessage = ev => {
+        if (!ev.data || ev.data.type !== 'key-changed' || ev.data.from === TAB_ID) return;   // ignore our own message
+        try { sessionStorage.removeItem('notes_key'); } catch {}
+        location.reload();
+      };
+    } catch {}
+
+    // ---- backup ----
+    const safeName = (name, used) => {
+      let base = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 80) || 'Untitled';
+      let out = base, i = 2;
+      while (used.has(out.toLowerCase())) out = `${base} (${i++})`;
+      used.add(out.toLowerCase());
+      return out;
+    };
+    const noteMarkdown = n => `# ${n.title || 'Untitled'}\n\n` + (n.note_type === 'todo' ? (n.todo_items || []).map(t => `- [ ] ${t}`).join('\n') : (n.content || '')) + '\n';
+
+    const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+    // A plain (uncompressed) .zip file, which every computer can open.
+    function makeZip(files) {
+      const parts = [], central = [];
+      let offset = 0;
+      for (const f of files) {
+        const name = enc.encode(f.name), crc = crc32(f.data), d = f.date || new Date(), len = f.data.length;
+        const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+        const date = (Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true); local.setUint16(8, 0, true);
+        local.setUint16(10, time, true); local.setUint16(12, date, true); local.setUint32(14, crc, true);
+        local.setUint32(18, len, true); local.setUint32(22, len, true); local.setUint16(26, name.length, true); local.setUint16(28, 0, true);
+        parts.push(new Uint8Array(local.buffer), name, f.data);
+        const cen = new DataView(new ArrayBuffer(46));
+        cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true);
+        cen.setUint16(12, time, true); cen.setUint16(14, date, true); cen.setUint32(16, crc, true); cen.setUint32(20, len, true); cen.setUint32(24, len, true);
+        cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+        central.push(new Uint8Array(cen.buffer), name);
+        offset += 30 + name.length + len;
+      }
+      const cdSize = central.reduce((a, p) => a + p.length, 0);
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+    }
+    function download(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+
+    async function exportNotes(kind) {
+      if (exportBusy) return;
+      exportBusy = true;
+      const status = $('export-status'), btns = [$('export-zip-btn'), $('export-json-btn')];
+      btns.forEach(b => b.disabled = true);
+      status.className = 'text-xs mt-2 min-h-[1rem] text-stone-500'; status.textContent = 'Preparing your notes…';
+      try {
+        await flushPendingSave();
+        const fres = await fetch('/api/folders');
+        if (!fres.ok) throw new Error();
+        const folderList = await fres.json(), { live, trash } = await fetchEverything();
+        const locked = [...live, ...trash].filter(n => n._lock);
+        const exported = [...live, ...trash].length - locked.length;
+        if (kind === 'json') {
+          const row = n => n._lock
+            ? { title: n.title, locked: n._lock, stored_text: n.content, note: 'Could not be decrypted, so this is the raw stored text.' }
+            : { title: n.title, type: n.note_type, ...(n.note_type === 'todo' ? { todo_items: n.todo_items } : { content: n.content }), bookmarked: n.is_bookmarked, global: n.is_global, created_at: n.created_at, updated_at: n.updated_at };
+          const data = {
+            app: 'Notes', exported_at: new Date().toISOString(),
+            folders: folderList.map(f => ({ name: f.name, notes: live.filter(n => n.folder_id === f.id).map(row) })),
+            recently_deleted: trash.map(n => ({ ...row(n), deleted_at: n.deleted_at })),
+          };
+          download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `notes-export-${nowStamp()}.json`);
+        } else {
+          const files = [], topUsed = new Set(), skipped = [];
+          const addGroup = (dirName, list) => {
+            const dir = safeName(dirName, topUsed), used = new Set();
+            for (const n of list) {
+              if (n._lock) { skipped.push(`${dirName}: ${n.title}`); continue; }
+              files.push({ name: `${dir}/${safeName(n.title, used)}.md`, data: enc.encode(noteMarkdown(n)), date: new Date(n.updated_at) });
+            }
+          };
+          folderList.forEach(f => addGroup(f.name, live.filter(n => n.folder_id === f.id)));
+          if (trash.length) addGroup('Recently Deleted', trash);
+          if (skipped.length) files.push({ name: '_not-exported.txt', data: enc.encode('These notes are locked and could not be decrypted:\n' + skipped.join('\n') + '\n') });
+          if (!files.length) files.push({ name: '_empty.txt', data: enc.encode('There were no notes to export.\n') });
+          download(makeZip(files), `notes-export-${nowStamp()}.zip`);
+        }
+        status.className = 'text-xs mt-2 min-h-[1rem] text-emerald-600';
+        status.textContent = `Downloaded ${exported} note${exported === 1 ? '' : 's'}` + (locked.length ? `. ${locked.length} locked note${locked.length === 1 ? ' was' : 's were'} not readable.` : '.');
+      } catch {
+        status.className = 'text-xs mt-2 min-h-[1rem] text-rose-600';
+        status.textContent = 'Could not prepare the download. Please try again.';
+      } finally {
+        exportBusy = false; btns.forEach(b => b.disabled = false);
+      }
     }
 
     // ---- deleting a folder ----

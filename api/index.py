@@ -1,6 +1,7 @@
 import logging
 import sys
 from contextlib import asynccontextmanager
+import math
 from datetime import timedelta, timezone
 from pathlib import Path
 from typing import List, Optional
@@ -21,12 +22,12 @@ if str(CURRENT_DIR) not in sys.path:
 
 try:
     from . import auth, models, schemas
-    from .database import SessionLocal, engine, get_db
+    from .database import SessionLocal, engine, get_db, is_serverless
 except ImportError:
     import auth
     import models
     import schemas
-    from database import SessionLocal, engine, get_db
+    from database import SessionLocal, engine, get_db, is_serverless
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -63,6 +64,8 @@ def _run_ddl(bind, statement: str) -> None:
 def upgrade_columns(bind) -> None:
     """Additive upgrades for databases created by an earlier version. Never deletes or rewrites data."""
     insp = inspect(bind)
+    if insp.has_table("users") and "session_epoch" not in {c["name"] for c in insp.get_columns("users")}:
+        _run_ddl(bind, "ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 0")
     if insp.has_table("folders") and "position" not in {c["name"] for c in insp.get_columns("folders")}:
         _run_ddl(bind, "ALTER TABLE folders ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
     if not insp.has_table("notes"):
@@ -174,6 +177,72 @@ def _aware(dt):
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+# ---------- Slowing down password guessing ----------
+# Failed log-ins are counted three ways: per person-and-account (strict), per network address, and per account
+# across all addresses (loose, so one attacker can't lock the real owner out, but a spread-out guessing run still stops).
+LOGIN_WINDOW = timedelta(minutes=15)   # failures older than this are forgotten
+LOGIN_LOCK = timedelta(minutes=15)     # how long someone is shut out after too many
+LOGIN_LIMITS = {"pair": 10, "ip": 40, "user": 30}   # the browser tries two logins per attempt for old accounts, so 10 = about 5 tries
+
+
+def client_ip(request: Request) -> str:
+    if is_serverless:   # behind Vercel's proxy the real address is the first entry of this header
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()[:64]
+    return request.client.host if request.client else "unknown"
+
+
+def throttle_keys(request: Request, username: str) -> list:
+    ip, name = client_ip(request), username.strip().lower()[:40]
+    return [(f"pair:{ip}:{name}", LOGIN_LIMITS["pair"]), (f"ip:{ip}", LOGIN_LIMITS["ip"]), (f"user:{name}", LOGIN_LIMITS["user"])]
+
+
+def throttle_check(db: Session, keys: list) -> None:
+    """Refuse (before doing any expensive password work) if any counter for this attempt is locked."""
+    now, wait = models.utc_now(), 0.0
+    for key, _ in keys:
+        row = db.get(models.LoginThrottle, key)
+        locked = _aware(row.locked_until) if row else None
+        if locked and locked > now:
+            wait = max(wait, (locked - now).total_seconds())
+    if wait:
+        minutes = max(1, math.ceil(wait / 60))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed attempts. Please try again in {minutes} minute{'s' if minutes != 1 else ''}.",
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
+
+
+def throttle_fail(db: Session, keys: list) -> None:
+    now = models.utc_now()
+    try:
+        db.query(models.LoginThrottle).filter(models.LoginThrottle.window_start < now - timedelta(days=1)).delete(synchronize_session=False)
+        for key, limit in keys:
+            row = db.get(models.LoginThrottle, key)
+            if row is None:
+                row = models.LoginThrottle(key=key, fails=0, window_start=now)
+                db.add(row)
+            else:
+                locked = _aware(row.locked_until)
+                if (locked and locked <= now) or _aware(row.window_start) + LOGIN_WINDOW < now:
+                    row.fails, row.window_start, row.locked_until = 0, now, None   # a fresh start
+            row.fails += 1
+            if row.fails >= limit:
+                row.locked_until = now + LOGIN_LOCK
+        db.commit()
+    except IntegrityError:   # two failures for a new key at the same instant: one count is lost, harmless
+        db.rollback()
+
+
+def throttle_clear(db: Session, key: str) -> None:
+    row = db.get(models.LoginThrottle, key)
+    if row:
+        db.delete(row)
+        db.commit()
+
+
 @app.post("/api/auth/register", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
 def register(body: schemas.RegisterRequest, response: Response, db: Session = Depends(get_db)):
     username = body.username.lower()
@@ -194,22 +263,26 @@ def register(body: schemas.RegisterRequest, response: Response, db: Session = De
     db.refresh(user)
 
     seed_default_folders(db, user.id)
-    auth.set_session_cookie(response, user.id)
+    auth.set_session_cookie(response, user.id, user.session_epoch)
     return user
 
 
 @app.post("/api/auth/login", response_model=schemas.UserResponse)
-def login(body: schemas.LoginRequest, response: Response, db: Session = Depends(get_db)):
+def login(body: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    keys = throttle_keys(request, body.username)
+    throttle_check(db, keys)
     user = db.query(models.User).filter(models.User.username == body.username.strip().lower()).first()
     # Always run one password check so a wrong username and a wrong password take the same time.
     password_ok = auth.verify_password(body.password, user.password_hash if user else auth.dummy_hash())
     if not user or not password_ok:
+        throttle_fail(db, keys)
         raise HTTPException(status_code=401, detail="Incorrect username or password.")
 
+    throttle_clear(db, keys[0][0])
     user.last_seen_at = models.utc_now()
     db.commit()
     db.refresh(user)
-    auth.set_session_cookie(response, user.id)
+    auth.set_session_cookie(response, user.id, user.session_epoch)
     return user
 
 
@@ -222,6 +295,7 @@ def logout(response: Response):
 @app.post("/api/auth/upgrade", status_code=status.HTTP_204_NO_CONTENT)
 def upgrade_login(
     body: schemas.UpgradeRequest,
+    request: Request,
     user_id: int = Depends(auth.get_current_user_id),
     db: Session = Depends(get_db),
 ):
@@ -229,10 +303,66 @@ def upgrade_login(
     The browser now logs in with a secret derived from the password (so the server never sees the
     password that protects the notes). This swaps an old account over, once, after proving the old password."""
     user = db.query(models.User).filter(models.User.id == user_id).first()
+    keys = throttle_keys(request, user.username if user else "")
+    throttle_check(db, keys)
     if not user or not auth.verify_password(body.old_password, user.password_hash):
+        throttle_fail(db, keys)
         raise HTTPException(status_code=401, detail="Incorrect password.")
     user.password_hash = auth.hash_password(body.new_password)
     db.commit()
+    return None
+
+
+@app.post("/api/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    body: schemas.ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Changes the password. Because the notes are encrypted with a key made from the password, the browser sends
+    every note again, re-encrypted with the key from the new password. Everything is applied in one transaction:
+    either the new password and all re-encrypted notes are saved together, or nothing changes. Any other device
+    that is logged in is signed out, because it still holds the old key."""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Account not found.")
+    keys = throttle_keys(request, user.username)
+    throttle_check(db, keys)
+    if not auth.verify_password(body.current_password, user.password_hash):
+        throttle_fail(db, keys)
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    throttle_clear(db, keys[0][0])
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=400, detail="Choose a password that is different from the current one.")
+
+    stale = HTTPException(status_code=409, detail="Your notes changed while the password was being updated. Nothing was changed. Please try again.")
+    existing = {n.id: n for n in db.query(models.Note).filter(models.Note.user_id == user_id).all()}   # trashed notes too
+    sent = {}
+    for item in body.notes:
+        if item.id in sent:
+            raise HTTPException(status_code=422, detail="Each note can only be sent once.")
+        sent[item.id] = item
+    if set(sent) != set(existing):
+        raise stale
+    for note_id, item in sent.items():
+        if _aware(existing[note_id].updated_at) != _aware(item.base_updated_at):
+            raise stale
+
+    for note_id, item in sent.items():
+        n = existing[note_id]
+        if item.title is not None:
+            n.title = item.title
+        if item.content is not None:
+            n.content = item.content
+        if item.todo_items is not None:
+            n.todo_items = item.todo_items
+        flag_modified(n, "updated_at")   # re-encrypting isn't an edit: keep the list order
+    user.password_hash = auth.hash_password(body.new_password)
+    user.session_epoch = (user.session_epoch or 0) + 1
+    db.commit()
+    auth.set_session_cookie(response, user.id, user.session_epoch)
     return None
 
 
@@ -645,6 +775,7 @@ def get_note(
     note = _get_owned_note(db, note_id, user_id)
     if note.deleted_at is None:
         note.view_count += 1
+        flag_modified(note, "updated_at")   # looking at a note isn't an edit, so it must not move up the list
         db.commit()
         db.refresh(note)
     return note

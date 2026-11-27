@@ -8,12 +8,15 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import jwt
-from fastapi import Cookie, Header, HTTPException, Response
+from fastapi import Cookie, Depends, Header, HTTPException, Response
+from sqlalchemy.orm import Session
 
 try:
-    from .database import is_serverless
+    from .database import get_db, is_serverless
+    from .models import User
 except ImportError:
-    from database import is_serverless
+    from database import get_db, is_serverless
+    from models import User
 
 COOKIE_NAME = "session"
 TOKEN_DAYS = 7
@@ -61,16 +64,16 @@ def dummy_hash() -> str:
 
 # ---------- Session cookie (signed JWT, no database lookup needed per request) ----------
 
-def _create_token(user_id: int) -> str:
+def _create_token(user_id: int, epoch: int = 0) -> str:
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(days=TOKEN_DAYS)}
+    payload = {"sub": str(user_id), "ep": epoch, "iat": now, "exp": now + timedelta(days=TOKEN_DAYS)}
     return jwt.encode(payload, SECRET_KEY, algorithm="HS256")
 
 
-def set_session_cookie(response: Response, user_id: int) -> None:
+def set_session_cookie(response: Response, user_id: int, epoch: int = 0) -> None:
     response.set_cookie(
         COOKIE_NAME,
-        _create_token(user_id),
+        _create_token(user_id, epoch),
         max_age=TOKEN_DAYS * 24 * 3600,
         httponly=True,          # JavaScript can't read it, which limits the damage of any XSS bug
         secure=is_serverless,   # HTTPS-only on Vercel; plain HTTP is fine for localhost
@@ -83,14 +86,19 @@ def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(COOKIE_NAME, path="/")
 
 
-def get_current_user_id(session: Optional[str] = Cookie(default=None)) -> int:
+def get_current_user_id(session: Optional[str] = Cookie(default=None), db: Session = Depends(get_db)) -> int:
     if not session:
         raise HTTPException(status_code=401, detail="Not authenticated.")
     try:
         payload = jwt.decode(session, SECRET_KEY, algorithms=["HS256"])
-        return int(payload["sub"])
+        user_id, epoch = int(payload["sub"]), int(payload.get("ep", 0))
     except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Session expired. Please log in again.")
+    # One tiny lookup (on the connection the request uses anyway) so a changed password ends old sessions.
+    row = db.query(User.session_epoch).filter(User.id == user_id).first()
+    if row is None or row[0] != epoch:
+        raise HTTPException(status_code=401, detail="Session expired. Please log in again.")
+    return user_id
 
 
 # ---------- Owner-only metrics ----------
