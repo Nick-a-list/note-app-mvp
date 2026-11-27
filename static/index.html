@@ -68,6 +68,14 @@
     .drop-before { box-shadow: 0 -2px 0 0 #f59e0b; }
     .drop-after { box-shadow: 0 2px 0 0 #f59e0b; }
     .dragging { opacity: 0.4; }
+    /* The folders column and the notes column slide shut from the right edge and open again towards the right.
+       Their contents keep a fixed width, so nothing re-wraps while the width animates. */
+    .panel { overflow: hidden; flex-shrink: 0; }
+    .panel-folders { width: 16rem; }
+    .panel-list { width: 20rem; }
+    .panel.collapsed { width: 0; }
+    .animate-panels .panel { transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1); }
+    @media (prefers-reduced-motion: reduce) { .animate-panels .panel { transition: none; } }
   </style>
 </head>
 <body class="h-screen overflow-hidden flex bg-stone-100 text-stone-800 font-sans">
@@ -93,7 +101,8 @@
     </div>
   </div>
 
-  <aside class="w-64 bg-stone-900 text-stone-100 flex flex-col select-none">
+  <aside id="panel-folders" class="panel panel-folders bg-stone-900 text-stone-100 select-none flex flex-col">
+  <div class="w-64 flex-1 min-h-0 flex flex-col">
     <div class="flex-1 min-h-0 space-y-6 overflow-y-auto thin-scroll thin-scroll-dark px-4 pt-4 pb-2">
       <h1 class="text-lg font-bold tracking-tight text-amber-400">Notes</h1>
       <div>
@@ -119,13 +128,15 @@
       <p id="sync-note" class="text-stone-400 mb-1 min-h-[1rem]"></p>
       <p class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></p>
       <div class="flex items-center justify-between mt-1.5">
-        <button onclick="openAccount()" class="text-stone-300 hover:text-white hover:underline">Account</button>
+        <button onclick="openAccount()" class="text-stone-300 hover:text-white hover:underline">Account Settings</button>
         <button onclick="logout()" class="text-amber-400 hover:underline">Log out</button>
       </div>
     </div></div>
+  </div>
   </aside>
 
-  <section class="w-80 border-r border-stone-200 bg-white flex flex-col">
+  <section id="panel-notes" class="panel panel-list bg-white flex flex-col">
+  <div class="w-80 flex-1 min-h-0 flex flex-col border-r border-stone-200">
     <div class="p-3 border-b border-stone-200 space-y-2">
       <div class="flex items-center justify-between">
         <h2 id="current-view-title" class="font-semibold text-stone-800 truncate">All Notes</h2>
@@ -138,11 +149,20 @@
       <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
     </div>
     <div id="notes-list" class="flex-1 overflow-y-auto thin-scroll"></div>
+  </div>
   </section>
 
   <main id="editor-workspace" class="flex-1 flex flex-col wp-default-paper transition-all duration-200">
     <header class="relative z-20 px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 text-xs">
+        <div class="flex items-center gap-1.5 mr-1">
+          <button id="toggle-folders" onclick="togglePanel('folders')" class="h-7 w-8 flex items-center justify-center rounded border">
+            <svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2.75 6a1.5 1.5 0 011.5-1.5h3.4a1 1 0 01.7.3l1.1 1.1a1 1 0 00.7.3h5.8a1.5 1.5 0 011.5 1.5v6.8a1.5 1.5 0 01-1.5 1.5H4.25a1.5 1.5 0 01-1.5-1.5V6z"/></svg>
+          </button>
+          <button id="toggle-notes" onclick="togglePanel('notes')" class="h-7 w-8 flex items-center justify-center rounded border">
+            <svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h7.5"/></svg>
+          </button>
+        </div>
         <button id="folder-wp-btn" onclick="openWallpaperPicker('folder')" title="Wallpaper for every note in this folder" class="flex items-center bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
           <span>Folder wallpaper: <span id="folder-wp-name" class="font-semibold"></span></span>
         </button>
@@ -151,6 +171,10 @@
         </button>
       </div>
       <div id="header-actions" class="flex items-center gap-2 text-xs">
+        <div id="header-create" class="hidden items-center gap-1">
+          <button onclick="createNewNote('regular')" class="h-7 px-2.5 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded shadow-sm">+ Note</button>
+          <button onclick="createNewNote('todo')" class="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded shadow-sm">+ Todo</button>
+        </div>
         <button id="done-btn" onclick="exitSelectMode()" class="hidden px-3 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white font-semibold">Done</button>
         <div id="more-wrap" class="relative">
           <button id="more-btn" onclick="toggleMoreMenu(event)" aria-label="More actions" aria-haspopup="true" class="flex items-center h-7 cursor-pointer bg-stone-100 hover:bg-stone-200 px-2.5 rounded border border-stone-200 text-stone-700">
@@ -253,7 +277,7 @@
   <div id="account-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeAccount()">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto thin-scroll" role="dialog" aria-modal="true" aria-labelledby="account-title">
       <div class="flex items-center justify-between px-6 pt-5 pb-3">
-        <h3 id="account-title" class="text-lg font-semibold text-stone-900">Account</h3>
+        <h3 id="account-title" class="text-lg font-semibold text-stone-900">Account Settings</h3>
         <button onclick="closeAccount()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
       </div>
       <section class="px-6 pb-5">
@@ -295,6 +319,31 @@
     }
     const $ = id => document.getElementById(id);
     const FOLDER_ICON = '<svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>';
+
+    // ===================== Folders and notes columns (slide open / closed) =====================
+    const PANEL_KEY = 'notes_panels';
+    let panels = { folders: true, notes: true };
+    try { Object.assign(panels, JSON.parse(localStorage.getItem(PANEL_KEY) || '{}')); } catch {}
+    function applyPanels() {
+      for (const [key, label] of [['folders', 'folders'], ['notes', 'notes']]) {
+        const open = !!panels[key], el = $('panel-' + key), btn = $('toggle-' + key);
+        el.classList.toggle('collapsed', !open);
+        el.inert = !open;                       // hidden columns can't be tabbed into
+        el.setAttribute('aria-hidden', String(!open));
+        btn.className = 'h-7 w-8 flex items-center justify-center rounded border ' + (open ? 'bg-amber-100 border-amber-300 text-amber-700 hover:bg-amber-200' : 'bg-stone-100 border-stone-200 text-stone-500 hover:bg-stone-200');
+        btn.setAttribute('aria-pressed', String(open));
+        btn.title = btn.ariaLabel = (open ? 'Hide ' : 'Show ') + label;
+      }
+    }
+    function setPanel(which, open) {
+      panels[which] = open;
+      try { localStorage.setItem(PANEL_KEY, JSON.stringify(panels)); } catch {}
+      applyPanels(); updateChrome();
+    }
+    const togglePanel = which => setPanel(which, !panels[which]);
+    applyPanels();
+    // Switch the slide animation on only after the first paint, so the page doesn't animate into place when it loads.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('animate-panels')));
 
     // ===================== Encryption (automatic) =====================
     // Your password is stretched into 64 bytes in this browser. The first half is the login secret sent to the
@@ -435,6 +484,7 @@
     let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, saveTimer = null;
     let loadSeq = 0, editSeq = 0, searchTimer = null, sessionGen = 0, migrationChecked = false, migrating = false;
     let viewWallpapers = {}, wallpapers = [], wallpapersLoaded = false;
+    let restoring = true, viewLoad = Promise.resolve(), checkNoteOnLoad = false;   // restoring: don't save the position while the last one is being re-opened
     let selecting = false, selectedIds = new Set(), menuOpenId = null, currentViewName = 'All Notes', moveIds = [];
     const isTrash = () => currentSmartFolder === 'deleted';
     const TRASH_DAYS = 30;
@@ -442,6 +492,7 @@
     const TRASH_ICON = '<svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5.5 5.5l.7 10.5h7.6l.7-10.5M8.5 8.75v4.5M11.5 8.75v4.5"/></svg>';
 
     function resetState() {
+      restoring = true;
       folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all'; currentViewName = 'All Notes';
       activeNote = null; clearTimeout(saveTimer); sessionGen++;
       selecting = false; selectedIds = new Set(); menuOpenId = null;
@@ -452,13 +503,34 @@
       updateChrome();
     }
 
+    // Where the person was when they left: which folder or view, and which note. Only ids are kept (never note text).
+    const lastKey = username => 'notes_last_' + username;
+    function persistLast() {
+      const user = $('current-user').textContent;
+      if (!user || restoring || selecting) return;
+      try { localStorage.setItem(lastKey(user), JSON.stringify({ folder: currentFolderId, smart: currentSmartFolder, note: activeNote ? activeNote.id : null })); } catch {}
+    }
+
     async function startSession(user) {
+      let last = {};
+      try { last = JSON.parse(localStorage.getItem(lastKey(user.username)) || '{}') || {}; } catch {}
       resetState();
       $('current-user').textContent = user.username;
       $('auth-password').value = '';
       $('auth-overlay').classList.add('hidden');
-      selectSmartFolder('all');   // starts loading the notes right away
+      // Start loading the notes of the place they left right away; a folder's name is filled in once the folders are here.
+      if (Number.isInteger(last.folder)) { currentFolderId = last.folder; currentSmartFolder = null; currentViewName = 'Notes'; updateChrome(); viewLoad = loadNotes(); }
+      else selectSmartFolder(VIEW_TITLES[last.smart] ? last.smart : 'all');
       await Promise.all([loadFolders(), loadViewWallpapers()]);   // sidebar and wallpapers load at the same time
+      if (currentFolderId) {
+        const f = folders.find(x => x.id === currentFolderId);
+        if (f) { currentViewName = f.name; renderFolders(); updateChrome(); }
+        else selectSmartFolder('all');   // that folder has been deleted since
+      }
+      await viewLoad;
+      restoring = false;
+      if (Number.isInteger(last.note) && !activeNote && notes.some(n => n.id === last.note)) await openNote(last.note);
+      updateChrome();   // saves the position
     }
 
     async function logout() {
@@ -568,23 +640,27 @@
 
     // Switching view: leave select mode, close menus, and drop an open note that doesn't belong to the new view type.
     function enterView(toTrash) {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveActiveNote(false); }   // typing in the last 0.4s is saved, not dropped
       selecting = false; selectedIds = new Set(); menuOpenId = null; closeMoreMenu();
-      if (activeNote && !!activeNote.deleted_at !== toTrash) { activeNote = null; clearTimeout(saveTimer); }
+      if (activeNote && !!activeNote.deleted_at !== toTrash) activeNote = null;
+      checkNoteOnLoad = true;   // when the new list arrives, a note that isn't in it is closed
     }
+
+    const VIEW_TITLES = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used', deleted: 'Recently Deleted' };
 
     function selectFolder(id) {
       currentFolderId = id; currentSmartFolder = null;
       currentViewName = (folders.find(f => f.id === id) || {}).name || 'Folder';
       enterView(false);
-      renderFolders(); loadNotes(); updateChrome();
+      if (activeNote && !(activeNote.folder_id === id || activeNote.is_global)) activeNote = null;   // not in this folder: show the "select a note" message
+      renderFolders(); viewLoad = loadNotes(); updateChrome();
     }
 
     function selectSmartFolder(key) {
       currentSmartFolder = key; currentFolderId = null;
-      const titles = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used', deleted: 'Recently Deleted' };
-      currentViewName = titles[key] || 'Notes';
+      currentViewName = VIEW_TITLES[key] || 'Notes';
       enterView(key === 'deleted');
-      renderFolders(); loadNotes(); updateChrome();
+      renderFolders(); viewLoad = loadNotes(); updateChrome();
     }
 
     // ===================== Wallpapers =====================
@@ -807,6 +883,7 @@
       const list = await Promise.all((await res.json()).map(hydrate));
       if (mySeq !== loadSeq || gen !== sessionGen) return;   // a newer request has started; don't let this older answer overwrite it
       notes = list;
+      if (checkNoteOnLoad) { checkNoteOnLoad = false; if (activeNote && !list.some(n => n.id === activeNote.id)) activeNote = null; }
       selectedIds = new Set([...selectedIds].filter(id => notes.some(n => n.id === id)));
       renderNotesList(); updateChrome();
       if (!migrationChecked && currentSmartFolder === 'all') { migrationChecked = true; migratePlaintextNotes(list); }
@@ -894,6 +971,7 @@
 
     // ===================== Editor =====================
     async function createNewNote(type) {
+      if (!folders.length) await loadFolders();   // right after logging in the folder list may still be on its way
       const fid = currentFolderId || (folders[0] && folders[0].id);
       if (!fid) return;
       const title = type === 'todo' ? 'New Todo List' : 'Untitled Note';
@@ -908,6 +986,7 @@
     }
 
     async function openNote(id) {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveActiveNote(false); }   // typing in the note being left is saved first
       const cached = notes.find(n => n.id === id);
       if (!cached) {
         const res = await fetch(`/api/notes/${id}`);
@@ -956,7 +1035,7 @@
       $('save-status').textContent = 'Saving...';
       clearTimeout(saveTimer);
       editSeq++;
-      saveTimer = setTimeout(() => saveActiveNote(false), 400);
+      saveTimer = setTimeout(() => { saveTimer = null; saveActiveNote(false); }, 400);
     }
 
     async function saveActiveNote(refreshList = true) {
@@ -1062,6 +1141,8 @@
       $('menu-bookmark-check').textContent = live && activeNote.is_bookmarked ? '✓' : '';
       $('menu-global-check').textContent = live && activeNote.is_global ? '✓' : '';
       $('create-btns').classList.toggle('hidden', isTrash() || selecting);
+      const headerNew = !panels.notes && !isTrash() && !selecting;   // with the notes column hidden, new notes are made from here
+      $('header-create').classList.toggle('hidden', !headerNew); $('header-create').classList.toggle('flex', headerNew);
       const sa = $('select-all-btn');
       sa.classList.toggle('hidden', !selecting);
       const visible = visibleNotes();
@@ -1076,6 +1157,7 @@
       $('empty-state').classList.toggle('hidden', showEditor || selecting);
       $('bulk-panel').classList.toggle('hidden', !selecting);
       renderBulkPanel();
+      persistLast();
     }
 
     // The small 🔖 / 🌐 labels above the title. Click one to switch it off.
@@ -1130,6 +1212,7 @@
       if (selecting) return;
       if (activeNote && saveTimer) { clearTimeout(saveTimer); saveTimer = null; await saveActiveNote(false); }   // don't lose typing
       selecting = true; selectedIds = new Set(); menuOpenId = null; activeNote = null;
+      if (!panels.notes) setPanel('notes', true);   // the tick boxes are in that column
       renderNotesList(); applyCurrentWallpaper(); updateChrome();
     }
     function exitSelectMode() {

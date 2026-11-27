@@ -15,12 +15,14 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 - **Todo lists with rules:** a configurable item cap (default 10), and tap an item to make it disappear
 - **Bookmarks:** color-coded bookmarks that pin notes to the top, with filtering by color
 - **Global notes:** mark a note as global so it appears in every folder
+- **Focus mode:** the two buttons at the top left slide the folders column and the notes column open or shut, independently, so you can show both, either one, or neither and see more of the wallpaper. With the notes column hidden, + Note and + Todo appear in the top bar. The choice is remembered
+- **Picks up where you left off:** reopening the app returns to the folder (or smart view) and the note you were last on. Switching to a folder that doesn't contain the open note shows the "Select a note" message instead
 - **Note actions:** the ⋯ menu (top right) moves, bookmarks or globals the open note; click the already-selected note (or its arrow) for the same actions in a menu that opens under it. Bookmark and Global show as small labels above the title; click one to remove it
 - **Select several notes:** ⋯ → Select Notes, tick the notes, then Move, Bookmark, Global or Delete them all at once
 - **Recently Deleted:** deleting a note is instant and moves it to Recently Deleted, where it stays for 30 days. Read-only there; Recover puts it back in its folder (and All Notes), Delete Permanently asks first. Recover All / Delete All work when nothing is ticked
 - **Duplicate:** ⋯ menu, the menu under the selected note, or the bulk panel makes an independent copy ("Title copy") in the folder you are looking at. Bookmark and Global are not copied
-- **Backup:** Account → download every note (including Recently Deleted) as Markdown files in a .zip, or as one JSON file. Notes are decrypted in the browser, so nothing readable leaves it except the file you save
-- **Change password:** Account → change password. All notes are re-encrypted in the browser with the new key and saved in one all-or-nothing request; other devices are signed out
+- **Backup:** Account Settings → download every note (including Recently Deleted) as Markdown files in a .zip, or as one JSON file. Notes are decrypted in the browser, so nothing readable leaves it except the file you save
+- **Change password:** Account Settings → change password. All notes are re-encrypted in the browser with the new key and saved in one all-or-nothing request; other devices are signed out
 - **Login protection:** repeated wrong passwords lock the login for 15 minutes (per address and account, plus a looser limit per address and per account)
 - **Delete a folder:** hover a folder and click the trash icon; its notes go to Recently Deleted. The Quick Notes folder and your last folder can't be deleted
 - **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
