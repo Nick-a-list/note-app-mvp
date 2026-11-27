@@ -111,7 +111,10 @@
       <form onsubmit="submitAuth(event)" class="space-y-3">
         <input id="auth-username" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500 read-only:bg-stone-100 read-only:text-stone-500" />
         <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required minlength="1" maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
-        <p id="auth-hint" class="hidden text-xs text-stone-500 leading-relaxed">3–30 letters, numbers, or underscores. Password: at least 8 characters. Your password also protects your notes, so if you forget it they cannot be recovered.</p>
+        <div id="auth-hint" class="hidden space-y-2">
+          <p class="text-xs text-stone-500 leading-relaxed">3–30 letters, numbers, or underscores. Password: at least 8 characters.</p>
+          <div id="auth-warning" role="note" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 leading-relaxed"><strong class="font-semibold">There is no password reset.</strong> Your password also encrypts your notes, and nobody else has the key. If you forget it, your notes cannot be recovered. Keep it somewhere safe, and download a backup now and then (Settings → Account).</div>
+        </div>
         <p id="auth-error" class="text-sm text-rose-600 min-h-[1.25rem]"></p>
         <button id="auth-submit" type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Log in</button>
       </form>
@@ -321,6 +324,7 @@
       <div role="tablist" class="flex gap-1 px-6 border-b border-stone-200 mb-4">
         <button role="tab" id="tabbtn-general" data-tab="general" onclick="showTab('general')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">General</button>
         <button role="tab" id="tabbtn-shortcuts" data-tab="shortcuts" onclick="showTab('shortcuts')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Shortcuts</button>
+        <button role="tab" id="tabbtn-guide" data-tab="guide" onclick="showTab('guide')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Guide</button>
         <button role="tab" id="tabbtn-account" data-tab="account" onclick="showTab('account')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Account</button>
       </div>
 
@@ -346,6 +350,49 @@
           </button>
         </div>
         <ul id="shortcut-list" class="mt-4 divide-y divide-stone-100 text-sm"></ul>
+      </div>
+
+      <div id="tab-guide" role="tabpanel" class="hidden px-6 pb-6 text-sm text-stone-700 leading-relaxed space-y-4">
+        <section>
+          <h4 class="font-semibold text-stone-900">Getting around</h4>
+          <ul class="list-disc pl-5 mt-1 space-y-1">
+            <li>The dark column on the left holds your <strong>folders</strong> and smart views (All Notes, Bookmarked, All Todo Lists, Top 20 Most Used, Recently Deleted). The next column lists the notes in whatever you picked.</li>
+            <li>Use <strong>+ Note</strong> or <strong>+ Todo</strong> to start something new. Quick Notes is a good place for things you have not sorted yet.</li>
+            <li>The two buttons at the top left slide the folders and notes columns open or shut, so you can focus on one note and see more of your wallpaper.</li>
+            <li>Drag folders up or down to reorder them. Hover a folder and click the trash icon to delete it.</li>
+          </ul>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">Working with notes</h4>
+          <ul class="list-disc pl-5 mt-1 space-y-1">
+            <li>Notes save by themselves a moment after you stop typing.</li>
+            <li>The <strong>⋯</strong> menu (top right) moves, duplicates, bookmarks or marks a note <strong>Global</strong>, which shows it in every folder. Bookmarked and Global notes stay at the top of the list.</li>
+            <li>To act on several notes at once, choose ⋯ → Select Notes.</li>
+            <li>Todo lists have an item limit. Click an item to make it disappear.</li>
+            <li>Search looks through titles and text of the notes you can see.</li>
+          </ul>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">Formatting with Markdown</h4>
+          <p class="mt-1">Notes are plain text. Type Markdown or use the formatting bar, then press <strong>Preview</strong> to see it.</p>
+          <div class="mt-2 rounded-lg bg-stone-50 border border-stone-200 px-3 py-2 font-mono text-xs leading-6 text-stone-700 whitespace-pre-wrap"># Heading
+**bold**  *italic*  ~~strike~~  `code`
+- bullet        1. numbered
+- [ ] checkbox  > quote
+[link text](https://example.com)</div>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">Deleting and recovering</h4>
+          <p class="mt-1">Deleted notes go to <strong>Recently Deleted</strong> and stay for 30 days. Open it to Recover them, or Delete Permanently. Permanent deletion cannot be undone.</p>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">Wallpapers</h4>
+          <p class="mt-1">Use the wallpaper buttons in the top bar to give a whole folder a wallpaper, or one note its own. You can upload your own image too.</p>
+        </section>
+        <section class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+          <h4 class="font-semibold">Your password and your privacy</h4>
+          <p class="mt-1">Your notes are encrypted in your browser before they are saved, using a key made from your password. That means nobody, including whoever runs this app, can read them. It also means <strong>there is no password reset</strong>: if you forget your password, your notes cannot be recovered. Download a backup from <button type="button" onclick="showTab('account')" class="underline font-medium">Settings → Account</button> every so often.</p>
+        </section>
       </div>
 
       <div id="tab-account" role="tabpanel" class="hidden">
@@ -1647,7 +1694,7 @@
     const settingsOpen = () => !$('settings-modal').classList.contains('hidden');
 
     function showTab(name) {
-      for (const t of ['general', 'shortcuts', 'account']) {
+      for (const t of ['general', 'shortcuts', 'guide', 'account']) {
         $('tab-' + t).classList.toggle('hidden', t !== name);
         const b = $('tabbtn-' + t), on = t === name;
         b.setAttribute('aria-selected', String(on));
