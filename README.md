@@ -10,6 +10,7 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 
 - **Accounts:** sign up and log in with a username and password, so every person's notes are private to them and follow them across browsers and devices
 - **Folders with types:** regular, todo, and quick-notes folders, plus smart views (All Notes, Quick Notes, Bookmarked, All Todo Lists, Top 20 Most Used)
+- **Reorderable folders:** drag folders up or down in the sidebar to put them in the order you like. The order is saved to your account (mouse and trackpad; touch screens are not supported yet)
 - **Wallpapers:** pick a wallpaper for a whole folder (or a built-in view like All Notes) and every note and todo list in it uses it. Give any single note its own wallpaper, or set it back to **Default** to follow whichever folder it is viewed in. Choose from the built-in presets or upload your own image (shrunk automatically; up to 12 per account)
 - **Todo lists with rules:** a configurable item cap (default 10), and tap an item to make it disappear
 - **Bookmarks:** color-coded bookmarks that pin notes to the top, with filtering by color
@@ -87,6 +88,7 @@ Tests use an in-memory SQLite database, so they don't touch any real data.
 | GET | `/api/auth/me` | Current user (401 if not logged in) |
 | GET | `/api/admin/stats` | Owner-only usage totals (needs the `X-Admin-Token` header) |
 | GET, POST | `/api/folders` | List or create folders |
+| PUT | `/api/folders/order` | Save the sidebar order of your folders (send every folder id, in order) |
 | PATCH, DELETE | `/api/folders/{id}` | Update or delete a folder |
 | GET, POST | `/api/notes` | List (with filters and search) or create notes |
 | GET, PUT, DELETE | `/api/notes/{id}` | Read, update, or delete a note (`PUT ...?touch=false` saves without counting as an edit) |

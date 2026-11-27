@@ -45,6 +45,29 @@
         linear-gradient(160deg, #0a0e27 0%, #151a45 55%, #1e1b4b 100%);
       background-size: 313px 271px, 197px 233px, 421px 347px, 149px 191px, 101px 127px, 263px 179px, 233px 251px, 83px 97px, 100% 100%, 100% 100%, 100% 100%;
     }
+
+    /* Thin, quiet scrollbars that sit flush against the edge of their panel */
+    .thin-scroll::-webkit-scrollbar { width: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(120, 113, 108, 0.28); border-radius: 3px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(120, 113, 108, 0.55); }
+    .thin-scroll-dark::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); }
+    .thin-scroll-dark::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
+    @supports not selector(::-webkit-scrollbar) {
+      .thin-scroll { scrollbar-width: thin; scrollbar-color: rgba(120, 113, 108, 0.35) transparent; }
+      .thin-scroll-dark { scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+    }
+    /* Faint divider between rows, starting a little in from the left like Apple Notes */
+    .note-row { position: relative; }
+    .note-row::after { content: ''; position: absolute; left: 14px; right: 0; bottom: 0; height: 1px; background: #dcd8d3; }
+    .note-row:last-child::after { display: none; }
+    .side-row { position: relative; }
+    .side-row::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -2.5px; height: 1px; background: rgba(255, 255, 255, 0.11); }
+    .side-row:last-child::after { display: none; }
+    /* Where a dragged folder will land */
+    .drop-before { box-shadow: 0 -2px 0 0 #f59e0b; }
+    .drop-after { box-shadow: 0 2px 0 0 #f59e0b; }
+    .dragging { opacity: 0.4; }
   </style>
 </head>
 <body class="h-screen overflow-hidden flex bg-stone-100 text-stone-800 font-sans">
@@ -70,17 +93,17 @@
     </div>
   </div>
 
-  <aside class="w-64 bg-stone-900 text-stone-100 flex flex-col justify-between p-4 select-none">
-    <div class="space-y-6 overflow-y-auto">
+  <aside class="w-64 bg-stone-900 text-stone-100 flex flex-col select-none">
+    <div class="flex-1 min-h-0 space-y-6 overflow-y-auto thin-scroll thin-scroll-dark px-4 pt-4 pb-2">
       <h1 class="text-lg font-bold tracking-tight text-amber-400">Notes</h1>
       <div>
         <p class="text-xs uppercase tracking-wider text-stone-400 font-semibold mb-2">Smart View</p>
         <ul class="space-y-1 text-sm">
-          <li><button data-smart="all" onclick="selectSmartFolder('all')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Notes</span></button></li>
-          <li><button data-smart="quick" onclick="selectSmartFolder('quick')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Quick Notes</span></button></li>
-          <li><button data-smart="bookmarks" onclick="selectSmartFolder('bookmarks')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><span class="w-4 shrink-0 text-center text-xs leading-none" aria-hidden="true">🔖</span><span class="truncate">Bookmarked</span></button></li>
-          <li><button data-smart="todos" onclick="selectSmartFolder('todos')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Todo Lists</span></button></li>
-          <li><button data-smart="most_used" onclick="selectSmartFolder('most_used')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Top 20 Most Used</span></button></li>
+          <li class="side-row"><button data-smart="all" onclick="selectSmartFolder('all')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Notes</span></button></li>
+          <li class="side-row"><button data-smart="quick" onclick="selectSmartFolder('quick')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Quick Notes</span></button></li>
+          <li class="side-row"><button data-smart="bookmarks" onclick="selectSmartFolder('bookmarks')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><span class="w-4 shrink-0 text-center text-xs leading-none" aria-hidden="true">🔖</span><span class="truncate">Bookmarked</span></button></li>
+          <li class="side-row"><button data-smart="todos" onclick="selectSmartFolder('todos')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Todo Lists</span></button></li>
+          <li class="side-row"><button data-smart="most_used" onclick="selectSmartFolder('most_used')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Top 20 Most Used</span></button></li>
         </ul>
       </div>
       <div>
@@ -91,13 +114,13 @@
         <ul id="folders-list" class="space-y-1 text-sm"></ul>
       </div>
     </div>
-    <div class="pt-3 mt-3 border-t border-stone-800 text-xs">
+    <div class="px-4 pb-4"><div class="pt-3 mt-3 border-t border-stone-800 text-xs">
       <p id="sync-note" class="text-stone-400 mb-1 min-h-[1rem]"></p>
       <div class="flex items-center justify-between">
         <span class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></span>
         <button onclick="logout()" class="text-amber-400 hover:underline shrink-0 ml-2">Log out</button>
       </div>
-    </div>
+    </div></div>
   </aside>
 
   <section class="w-80 border-r border-stone-200 bg-white flex flex-col">
@@ -111,18 +134,16 @@
       </div>
       <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
     </div>
-    <div id="notes-list" class="flex-1 overflow-y-auto divide-y divide-stone-100"></div>
+    <div id="notes-list" class="flex-1 overflow-y-auto thin-scroll"></div>
   </section>
 
   <main id="editor-workspace" class="flex-1 flex flex-col wp-default-paper transition-all duration-200">
     <header class="px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 text-xs">
-        <button id="folder-wp-btn" onclick="openWallpaperPicker('folder')" title="Wallpaper for every note in this folder" class="flex items-center gap-1.5 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
-          <span id="folder-wp-swatch" class="w-4 h-4 rounded border border-stone-300 shrink-0"></span>
+        <button id="folder-wp-btn" onclick="openWallpaperPicker('folder')" title="Wallpaper for every note in this folder" class="flex items-center bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
           <span>Folder wallpaper: <span id="folder-wp-name" class="font-semibold"></span></span>
         </button>
-        <button id="note-wp-btn" onclick="openWallpaperPicker('note')" title="Wallpaper for just this note" class="hidden items-center gap-1.5 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
-          <span id="note-wp-swatch" class="w-4 h-4 rounded border border-stone-300 shrink-0"></span>
+        <button id="note-wp-btn" onclick="openWallpaperPicker('note')" title="Wallpaper for just this note" class="hidden items-center bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
           <span>Note wallpaper: <span id="note-wp-name" class="font-semibold"></span></span>
         </button>
       </div>
@@ -409,10 +430,10 @@
     // Draws the sidebar from the folders we already have (no network request).
     function renderFolders() {
       $('folders-list').innerHTML = folders.map(f => `
-        <li>
-          <button onclick="selectFolder(${f.id})" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
+        <li class="side-row" draggable="true" data-fid="${f.id}">
+          <div role="button" tabindex="0" onclick="selectFolder(${f.id})" onkeydown="if (event.key === 'Enter') selectFolder(${f.id})" title="Drag to reorder" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 cursor-pointer flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
             ${FOLDER_ICON}<span class="truncate">${esc(f.name)}</span>
-          </button>
+          </div>
         </li>
       `).join('');
       document.querySelectorAll('[data-smart]').forEach(b => {
@@ -420,6 +441,52 @@
         b.classList.toggle('bg-stone-800', on); b.classList.toggle('text-amber-400', on); b.classList.toggle('font-semibold', on);
       });
       applyCurrentWallpaper();
+    }
+
+    // Drag folders up or down to change their order. The new order is saved on the server.
+    let dragFid = null;
+    function clearDropMarks() { document.querySelectorAll('#folders-list .drop-before, #folders-list .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after')); }
+    function setupFolderDragging() {
+      const list = $('folders-list');
+      list.addEventListener('dragstart', e => {
+        const li = e.target.closest && e.target.closest('li[data-fid]');
+        if (!li) return;
+        dragFid = Number(li.dataset.fid);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(dragFid));
+        li.classList.add('dragging');
+      });
+      list.addEventListener('dragover', e => {
+        if (dragFid === null) return;
+        e.preventDefault();
+        clearDropMarks();
+        const li = e.target.closest('li[data-fid]');
+        if (!li) { const last = list.querySelector('li:last-child'); if (last) last.classList.add('drop-after'); return; }
+        const r = li.getBoundingClientRect();
+        li.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+      });
+      list.addEventListener('drop', e => {
+        if (dragFid === null) return;
+        e.preventDefault();
+        const li = e.target.closest('li[data-fid]');
+        let after = true, targetId = null;
+        if (li) { targetId = Number(li.dataset.fid); const r = li.getBoundingClientRect(); after = e.clientY >= r.top + r.height / 2; }
+        const moving = dragFid;
+        dragFid = null; clearDropMarks();
+        if (targetId === moving) return;
+        const rest = folders.filter(f => f.id !== moving);
+        const dragged = folders.find(f => f.id === moving);
+        if (!dragged) return;
+        let at = rest.length;
+        if (targetId !== null) at = rest.findIndex(f => f.id === targetId) + (after ? 1 : 0);
+        rest.splice(at, 0, dragged);
+        if (rest.every((f, i) => f.id === folders[i].id)) return;   // dropped where it already was
+        folders = rest;
+        renderFolders();
+        fetch('/api/folders/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: folders.map(f => f.id) }) })
+          .then(res => { if (!res.ok) loadFolders(); }).catch(loadFolders);
+      });
+      list.addEventListener('dragend', () => { dragFid = null; clearDropMarks(); document.querySelectorAll('#folders-list .dragging').forEach(el => el.classList.remove('dragging')); });
     }
 
     async function createNewFolder() {
@@ -478,12 +545,10 @@
     function applyCurrentWallpaper() {
       paintWp($('editor-workspace'), effectiveWallpaperId(), 'flex-1 flex flex-col transition-all duration-200');
       const ctx = contextWallpaperId();
-      paintWp($('folder-wp-swatch'), ctx, 'w-4 h-4 rounded border border-stone-300 shrink-0');
       $('folder-wp-name').textContent = wpName(ctx);
       const noteBtn = $('note-wp-btn');
       noteBtn.classList.toggle('hidden', !activeNote); noteBtn.classList.toggle('flex', !!activeNote);
       if (activeNote) {
-        paintWp($('note-wp-swatch'), activeNote.wallpaper || ctx, 'w-4 h-4 rounded border border-stone-300 shrink-0');
         $('note-wp-name').textContent = activeNote.wallpaper ? wpName(activeNote.wallpaper) : 'Default';
       }
     }
@@ -715,7 +780,7 @@
         return;
       }
       container.innerHTML = shown.map(n => `
-        <div onclick="openNote(${n.id})" class="p-3.5 cursor-pointer hover:bg-stone-50 transition ${activeNote && activeNote.id === n.id ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''}">
+        <div onclick="openNote(${n.id})" class="note-row p-3.5 cursor-pointer hover:bg-stone-50 transition ${activeNote && activeNote.id === n.id ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''}">
           <div class="flex items-center justify-between gap-2 mb-1">
             <h4 class="font-semibold text-sm text-stone-800 truncate">${esc(n.title || 'Untitled')}</h4>
             <div class="flex items-center gap-1 shrink-0">
@@ -891,6 +956,7 @@
       if (!res.ok) loadNotes();   // server refused: bring it back
     }
 
+    setupFolderDragging();
     initApp();
   </script>
 </body>

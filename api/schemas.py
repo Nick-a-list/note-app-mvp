@@ -42,6 +42,10 @@ class FolderCreate(FolderBase):
     wallpaper: str = Field(default="default-paper", pattern=WALLPAPER_PATTERN)
 
 
+class FolderOrder(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=500)  # folder ids, in the order they should appear
+
+
 class FolderUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)
@@ -49,6 +53,7 @@ class FolderUpdate(BaseModel):
 
 class FolderResponse(FolderBase):
     id: int
+    position: int = 0
     created_at: datetime
 
     model_config = {"from_attributes": True}

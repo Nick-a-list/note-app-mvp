@@ -425,6 +425,7 @@ def test_existing_notes_table_gets_the_wallpaper_column_without_losing_data():
 
     insp = inspect(old)
     assert "wallpaper" in {c["name"] for c in insp.get_columns("notes")}
+    assert "position" in {c["name"] for c in insp.get_columns("folders")}
     assert insp.has_table("wallpapers") and insp.has_table("view_wallpapers")
     with old.begin() as conn:
         assert conn.execute(text("SELECT title, content, wallpaper FROM notes WHERE id = 7")).one() == ("Keep me", "precious", None)
@@ -446,3 +447,32 @@ def test_touch_false_keeps_the_notes_place_in_the_list(client):
 
     client.put(f"/api/notes/{a['id']}", json={"title": "really edited"})       # a normal edit still moves it up
     assert client.get("/api/notes").json()[0]["id"] == a["id"]
+
+
+# ---------- Folder order (drag and drop) ----------
+
+def test_folders_can_be_reordered_and_new_folders_go_last(client):
+    ids = [f["id"] for f in client.get("/api/folders").json()]
+    assert len(ids) >= 3
+    new = client.post("/api/folders", json={"name": "Zeta"}).json()
+    assert [f["id"] for f in client.get("/api/folders").json()] == ids + [new["id"]]   # created last, shown last
+
+    wanted = [new["id"]] + ids[::-1]
+    res = client.put("/api/folders/order", json={"ids": wanted})
+    assert res.status_code == 200 and [f["id"] for f in res.json()] == wanted
+    assert [f["id"] for f in client.get("/api/folders").json()] == wanted            # it stuck
+
+    later = client.post("/api/folders", json={"name": "Omega"}).json()
+    assert [f["id"] for f in client.get("/api/folders").json()] == wanted + [later["id"]]
+
+
+def test_folder_order_rules(client):
+    ids = [f["id"] for f in client.get("/api/folders").json()]
+    assert client.put("/api/folders/order", json={"ids": ids[:-1]}).status_code == 400          # must list all of them
+    assert client.put("/api/folders/order", json={"ids": ids + ids[:1]}).status_code == 400     # no repeats
+    assert client.put("/api/folders/order", json={"ids": ids + [999999]}).status_code == 400    # no unknown ids
+    assert client.put("/api/folders/order", json={"ids": []}).status_code == 422
+    bob = make_user("bobby")
+    assert bob.put("/api/folders/order", json={"ids": ids}).status_code == 400                  # cannot touch someone else's
+    assert [f["id"] for f in client.get("/api/folders").json()] == ids                          # nothing changed
+    assert TestClient(app).put("/api/folders/order", json={"ids": ids}).status_code == 401

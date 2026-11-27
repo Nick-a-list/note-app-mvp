@@ -31,6 +31,8 @@ class Folder(Base):
     name = Column(String(100), nullable=False)
     folder_type = Column(String(30), default="regular", nullable=False)  # "regular", "todo", "quick"
     wallpaper = Column(String(255), default="default-paper", nullable=False)
+    # Place in the sidebar list (lowest first). Ties fall back to creation order, so older accounts keep their current order.
+    position = Column(Integer, default=0, nullable=False, server_default="0")
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     notes = relationship("Note", back_populates="folder", cascade="all, delete-orphan")

@@ -63,6 +63,8 @@ def _run_ddl(bind, statement: str) -> None:
 def upgrade_columns(bind) -> None:
     """Additive upgrades for databases created by an earlier version. Never deletes or rewrites data."""
     insp = inspect(bind)
+    if insp.has_table("folders") and "position" not in {c["name"] for c in insp.get_columns("folders")}:
+        _run_ddl(bind, "ALTER TABLE folders ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
     if not insp.has_table("notes"):
         return
     columns = {c["name"]: c for c in insp.get_columns("notes")}
@@ -440,9 +442,26 @@ def list_folders(user_id: int = Depends(auth.get_current_user_id), db: Session =
     return (
         db.query(models.Folder)
         .filter(models.Folder.user_id == user_id)
-        .order_by(models.Folder.id.asc())
+        .order_by(models.Folder.position.asc(), models.Folder.id.asc())
         .all()
     )
+
+
+@app.put("/api/folders/order", response_model=List[schemas.FolderResponse])
+def reorder_folders(
+    body: schemas.FolderOrder,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Save the sidebar order after dragging folders around. Send every folder id, in the order you want."""
+    folders = db.query(models.Folder).filter(models.Folder.user_id == user_id).all()
+    mine = {f.id: f for f in folders}
+    if len(set(body.ids)) != len(body.ids) or set(body.ids) != set(mine):
+        raise HTTPException(status_code=400, detail="Send each of your folders exactly once.")
+    for index, folder_id in enumerate(body.ids):
+        mine[folder_id].position = index
+    db.commit()
+    return sorted(folders, key=lambda f: (f.position, f.id))
 
 
 @app.post("/api/folders", response_model=schemas.FolderResponse, status_code=status.HTTP_201_CREATED)
@@ -459,7 +478,8 @@ def create_folder(
     if existing:
         raise HTTPException(status_code=400, detail="A folder with this name already exists.")
     _require_own_wallpaper(db, folder_in.wallpaper, user_id)
-    folder = models.Folder(user_id=user_id, **folder_in.model_dump())
+    last = db.query(func.max(models.Folder.position)).filter(models.Folder.user_id == user_id).scalar()
+    folder = models.Folder(user_id=user_id, position=(last or 0) + 1, **folder_in.model_dump())
     db.add(folder)
     db.commit()
     db.refresh(folder)
