@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 try:
@@ -42,7 +42,8 @@ class Note(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     folder_id = Column(Integer, ForeignKey("folders.id", ondelete="CASCADE"), nullable=False)
-    title = Column(String(200), nullable=False, default="Untitled Note")
+    # Holds the encrypted title (the browser encrypts it), which is longer than the plain text, so no 200-character cap.
+    title = Column(Text, nullable=False, default="Untitled Note")
 
     # Stores plaintext or client-side AES-GCM encrypted ciphertext
     content = Column(Text, default="", nullable=False)
@@ -63,7 +64,30 @@ class Note(Base):
     is_global = Column(Boolean, default=False, nullable=False)
     view_count = Column(Integer, default=0, nullable=False)
 
+    # Wallpaper for just this note: a preset name or "custom:<id>". NULL means "use the wallpaper of whatever folder it is viewed in".
+    wallpaper = Column(String(64), nullable=True)
+
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     folder = relationship("Folder", back_populates="notes")
+
+
+class Wallpaper(Base):
+    """An image a user uploaded to use as a wallpaper. The browser shrinks it to a JPEG before uploading."""
+    __tablename__ = "wallpapers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(60), nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class ViewWallpaper(Base):
+    """Wallpaper for a built-in view (All Notes, Quick Notes, ...), which has no folder row of its own."""
+    __tablename__ = "view_wallpapers"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    view_key = Column(String(20), primary_key=True)
+    wallpaper = Column(String(64), nullable=False)

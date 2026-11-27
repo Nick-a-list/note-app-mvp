@@ -1,6 +1,6 @@
-# Notes MVP
+# Notes
 
-A secure, aesthetic note-taking web app with folders, todo lists, bookmarks, and client-side encryption.
+A secure, aesthetic note-taking web app with folders, todo lists, bookmarks, custom wallpapers, and automatic end-to-end encryption.
 
 **Live demo:** https://note-app-mvp.vercel.app
 
@@ -8,19 +8,20 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 
 ## Features
 
+- **Accounts:** sign up and log in with a username and password, so every person's notes are private to them and follow them across browsers and devices
 - **Folders with types:** regular, todo, and quick-notes folders, plus smart views (All Notes, Quick Notes, Bookmarked, All Todo Lists, Top 20 Most Used)
-- **Per-folder wallpapers:** pick a different background for each folder
+- **Wallpapers:** pick a wallpaper for a whole folder (or a built-in view like All Notes) and every note and todo list in it uses it. Give any single note its own wallpaper, or set it back to **Default** to follow whichever folder it is viewed in. Choose from the built-in presets or upload your own image (shrunk automatically; up to 12 per account)
 - **Todo lists with rules:** a configurable item cap (default 10), and tap an item to make it disappear
 - **Bookmarks:** color-coded bookmarks that pin notes to the top, with filtering by color
 - **Global notes:** mark a note as global so it appears in every folder
-- **Search:** find notes by title or content
-- **Client-side encryption:** note content can be encrypted in the browser (AES-GCM, key derived from your passphrase with PBKDF2). The server only stores ciphertext, and the key never leaves the client.
+- **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
+- **Automatic end-to-end encryption:** note titles, text, and todo items are encrypted in the browser before they are saved. There is nothing to switch on, see [How encryption works](#how-encryption-works)
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Backend | FastAPI, SQLAlchemy, Pydantic |
+| Backend | FastAPI, SQLAlchemy, Pydantic, PyJWT (session cookies) |
 | Database | PostgreSQL on Neon (SQLite for local development) |
 | Frontend | HTML, vanilla JavaScript, Tailwind CSS (CDN) |
 | Hosting | Vercel (serverless Python) |
@@ -32,12 +33,14 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 .
 ├── api/
 │   ├── index.py        # FastAPI app and routes (Vercel entrypoint)
+│   ├── auth.py         # Password hashing, session cookies, admin-token guard
 │   ├── database.py     # Database engine and session setup
 │   ├── models.py       # SQLAlchemy models (Folder, Note)
 │   ├── schemas.py      # Pydantic request/response schemas
 │   └── test_api.py     # API tests
 ├── static/
-│   └── index.html      # Frontend
+│   ├── index.html      # Frontend (login screen + notes app)
+│   └── admin.html      # Owner-only metrics page (/admin)
 ├── .github/workflows/
 │   └── ci.yml          # Continuous integration
 ├── requirements.txt
@@ -77,22 +80,61 @@ Tests use an in-memory SQLite database, so they don't touch any real data.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/health` | Health check |
+| POST | `/api/auth/register` | Create an account (also logs you in) |
+| POST | `/api/auth/login` | Log in |
+| POST | `/api/auth/logout` | Log out |
+| POST | `/api/auth/upgrade` | One-time switch of an older account to the current login method |
+| GET | `/api/auth/me` | Current user (401 if not logged in) |
+| GET | `/api/admin/stats` | Owner-only usage totals (needs the `X-Admin-Token` header) |
 | GET, POST | `/api/folders` | List or create folders |
 | PATCH, DELETE | `/api/folders/{id}` | Update or delete a folder |
 | GET, POST | `/api/notes` | List (with filters and search) or create notes |
-| GET, PUT, DELETE | `/api/notes/{id}` | Read, update, or delete a note |
+| GET, PUT, DELETE | `/api/notes/{id}` | Read, update, or delete a note (`PUT ...?touch=false` saves without counting as an edit) |
 | POST | `/api/notes/{id}/todos` | Add a todo item (enforces the item cap) |
 | DELETE | `/api/notes/{id}/todos/{index}` | Complete a todo item (it disappears) |
+| GET, POST | `/api/wallpapers` | List your uploaded wallpapers, or upload one (JPEG body) |
+| GET, DELETE | `/api/wallpapers/{id}` | Fetch or delete an uploaded wallpaper (anything using it resets to default) |
+| GET | `/api/view-wallpapers` | Wallpapers set on the built-in views |
+| PUT | `/api/view-wallpapers/{view}` | Set the wallpaper of a built-in view (`all`, `quick`, `bookmarks`, `todos`, `most_used`) |
+
+All folder and note endpoints require a logged-in session and only ever return the current user's own data.
 
 Interactive API docs are available at `/docs` when running locally.
 
+## How encryption works
+
+Encryption is always on and needs no setup.
+
+1. When you log in or sign up, your browser stretches your password (PBKDF2) into two separate values. One is a **login secret** that is sent to the server. The other is an **encryption key** that never leaves your browser.
+2. Note titles, note text, and todo items are encrypted with that key (AES-GCM) before they are sent. The server and database only ever hold scrambled text.
+3. The key lives only in the open tab. A new tab or a restarted browser asks for your password again to unlock your notes.
+
+What this means in practice:
+
+- **Forgetting your password means your notes cannot be recovered.** There is no reset, because nobody else has the key.
+- The server can still see things that are not note text: each note's type, folder, bookmark and global flags, todo counts, timestamps, and any wallpapers you upload (these are stored as ordinary images).
+- Accounts and notes made before this was added upgrade automatically the next time you log in.
+
+## Configuration
+
+| Environment variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` (or `POSTGRES_URL`) | Production | PostgreSQL connection string. A pooled string is recommended for serverless. Defaults to local SQLite. |
+| `SECRET_KEY` | Production | Signs login session cookies. The app refuses to start on Vercel without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
+| `ADMIN_TOKEN` | Optional | Turns on the owner-only metrics page. Without it, `/admin` and `/api/admin/stats` are disabled. |
+
+## Owner Metrics
+
+Visit `/admin` on the deployed site and enter your `ADMIN_TOKEN` to see total users, new and active users over the last 7 days, total notes, and a 30-day sign-up chart. Only aggregate numbers are shown, never usernames or note contents.
+
 ## Deployment
 
-The app deploys automatically to Vercel on every push to `main`. Set `DATABASE_URL` (or `POSTGRES_URL`) in the Vercel project's environment variables to point at a PostgreSQL database. A pooled connection string is recommended for serverless.
+The app deploys automatically to Vercel on every push to `main`. Set the environment variables above in the Vercel project settings (Settings, then Environment Variables), then redeploy so they take effect.
 
 ## Planned Features
 
 - Reminders for notes
 - Choose a default folder, or reopen the last-used folder
 - Additional note types, such as grocery lists
-- User accounts and authentication
+- Password reset (would need a recovery key, since a reset cannot restore encrypted notes)
+- Login rate limiting

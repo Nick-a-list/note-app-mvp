@@ -2,6 +2,9 @@ from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel, Field, model_validator
 
+# A wallpaper is one of the built-in presets, or one of the user's uploads written as custom:<id>.
+WALLPAPER_PATTERN = r"^(default-paper|warm-grid|minimal-dots|pastel-clouds|lavender-dream|night-sky|custom:[0-9]{1,9})$"
+
 
 # --- Auth Schemas ---
 class RegisterRequest(BaseModel):
@@ -12,6 +15,12 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=1, max_length=30)
     password: str = Field(..., min_length=1, max_length=128)
+
+
+class UpgradeRequest(BaseModel):
+    """Used once per old account: swap the plain-password login for the new browser-derived login secret."""
+    old_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class UserResponse(BaseModel):
@@ -30,12 +39,12 @@ class FolderBase(BaseModel):
 
 
 class FolderCreate(FolderBase):
-    pass
+    wallpaper: str = Field(default="default-paper", pattern=WALLPAPER_PATTERN)
 
 
 class FolderUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
-    wallpaper: Optional[str] = Field(None, max_length=255)
+    wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)
 
 
 class FolderResponse(FolderBase):
@@ -48,9 +57,10 @@ class FolderResponse(FolderBase):
 # --- Note Schemas ---
 class NoteBase(BaseModel):
     folder_id: int
-    title: str = Field(default="Untitled Note", max_length=200)
+    title: str = Field(default="Untitled Note", max_length=3000)
     content: str = Field(default="")
     note_type: str = Field(default="regular", pattern="^(regular|todo)$")
+    wallpaper: Optional[str] = Field(None, max_length=64)
     todo_items: List[str] = Field(default_factory=list)
     max_items_rule: int = Field(default=10, ge=1, le=50)
     is_encrypted: bool = False
@@ -70,13 +80,14 @@ class NoteBase(BaseModel):
 
 
 class NoteCreate(NoteBase):
-    pass
+    wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)
 
 
 class NoteUpdate(BaseModel):
     folder_id: Optional[int] = None
-    title: Optional[str] = Field(None, max_length=200)
+    title: Optional[str] = Field(None, max_length=3000)
     content: Optional[str] = None
+    wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)  # null = use the folder's
     note_type: Optional[str] = Field(None, pattern="^(regular|todo)$")
     todo_items: Optional[List[str]] = None
     max_items_rule: Optional[int] = Field(None, ge=1, le=50)
@@ -89,7 +100,7 @@ class NoteUpdate(BaseModel):
 
 
 class TodoItemAdd(BaseModel):
-    text: str = Field(..., min_length=1, max_length=300)
+    text: str = Field(..., min_length=1, max_length=3000)  # the browser encrypts the text, which makes it longer
 
 
 class NoteResponse(NoteBase):
@@ -99,3 +110,16 @@ class NoteResponse(NoteBase):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+# --- Wallpaper Schemas ---
+class WallpaperResponse(BaseModel):
+    id: int
+    name: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ViewWallpaperSet(BaseModel):
+    wallpaper: str = Field(..., pattern=WALLPAPER_PATTERN)

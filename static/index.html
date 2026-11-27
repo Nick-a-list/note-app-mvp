@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Notes MVP — Secure & Aesthetic Note Taking</title>
+  <title>Notes</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     .wp-default-paper {
@@ -29,41 +29,58 @@
     .wp-lavender-dream {
       background: linear-gradient(135deg, #f5f3ff 0%, #fae8ff 100%);
     }
+    .wp-night-sky {
+      background-color: #0a0e27;
+      background-image:
+        radial-gradient(1.5px 1.5px at 30px 40px, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 110px 80px, rgba(255, 255, 255, 0.85) 50%, transparent 51%),
+        radial-gradient(2px 2px at 150px 150px, #fde68a 50%, transparent 51%),
+        radial-gradient(1px 1px at 60px 120px, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+        radial-gradient(1px 1px at 90px 30px, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 200px 60px, rgba(186, 230, 253, 0.9) 50%, transparent 51%),
+        radial-gradient(1px 1px at 40px 200px, rgba(255, 255, 255, 0.8) 50%, transparent 51%),
+        radial-gradient(1px 1px at 20px 20px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+        radial-gradient(ellipse at 15% 85%, rgba(99, 102, 241, 0.45), transparent 55%),
+        radial-gradient(ellipse at 85% 15%, rgba(168, 85, 247, 0.35), transparent 50%),
+        linear-gradient(160deg, #0a0e27 0%, #151a45 55%, #1e1b4b 100%);
+      background-size: 313px 271px, 197px 233px, 421px 347px, 149px 191px, 101px 127px, 263px 179px, 233px 251px, 83px 97px, 100% 100%, 100% 100%, 100% 100%;
+    }
   </style>
 </head>
 <body class="h-screen overflow-hidden flex bg-stone-100 text-stone-800 font-sans">
   <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900 p-4">
     <p id="auth-loading" class="text-stone-400 text-sm">Loading…</p>
     <div id="auth-form-wrap" class="hidden w-full max-w-sm bg-white rounded-2xl shadow-xl p-8">
-      <h1 class="text-2xl font-bold text-amber-500 tracking-tight">Notes MVP</h1>
+      <h1 class="text-2xl font-bold text-amber-500 tracking-tight">Notes</h1>
       <p id="auth-subtitle" class="text-sm text-stone-500 mt-1 mb-6">Log in to see your notes.</p>
       <form onsubmit="submitAuth(event)" class="space-y-3">
-        <input id="auth-username" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
+        <input id="auth-username" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500 read-only:bg-stone-100 read-only:text-stone-500" />
         <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required minlength="1" maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
-        <p id="auth-hint" class="hidden text-xs text-stone-400">3–30 letters, numbers, or underscores. Password: at least 8 characters.</p>
+        <p id="auth-hint" class="hidden text-xs text-stone-500 leading-relaxed">3–30 letters, numbers, or underscores. Password: at least 8 characters. Your password also protects your notes, so if you forget it they cannot be recovered.</p>
         <p id="auth-error" class="text-sm text-rose-600 min-h-[1.25rem]"></p>
         <button id="auth-submit" type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Log in</button>
       </form>
-      <p class="text-sm text-stone-500 mt-5 text-center">
+      <p id="auth-switch-row" class="text-sm text-stone-500 mt-5 text-center">
         <span id="auth-switch-text">New here?</span>
         <button type="button" id="auth-switch" onclick="toggleAuthMode()" class="text-amber-600 font-medium hover:underline">Create an account</button>
       </p>
+      <p id="auth-logout-row" class="hidden text-sm text-stone-500 mt-5 text-center">
+        Not you? <button type="button" onclick="logout()" class="text-amber-600 font-medium hover:underline">Log out</button>
+      </p>
     </div>
   </div>
+
   <aside class="w-64 bg-stone-900 text-stone-100 flex flex-col justify-between p-4 select-none">
     <div class="space-y-6 overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h1 class="text-lg font-bold tracking-tight text-amber-400">Notes MVP</h1>
-        <span class="text-xs bg-stone-800 text-stone-300 px-2 py-0.5 rounded">E2EE Ready</span>
-      </div>
+      <h1 class="text-lg font-bold tracking-tight text-amber-400">Notes</h1>
       <div>
-        <p class="text-xs uppercase tracking-wider text-stone-400 font-semibold mb-2">Smart Views</p>
+        <p class="text-xs uppercase tracking-wider text-stone-400 font-semibold mb-2">Smart View</p>
         <ul class="space-y-1 text-sm">
-          <li><button onclick="selectSmartFolder('all')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800">📁 All Notes</button></li>
-          <li><button onclick="selectSmartFolder('quick')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800">⚡ Quick Notes</button></li>
-          <li><button onclick="selectSmartFolder('bookmarks')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800">🔖 Bookmarked</button></li>
-          <li><button onclick="selectSmartFolder('todos')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800">✅ All Todo Lists</button></li>
-          <li><button onclick="selectSmartFolder('most_used')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800">🔥 Top 20 Most Used</button></li>
+          <li><button data-smart="all" onclick="selectSmartFolder('all')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Notes</span></button></li>
+          <li><button data-smart="quick" onclick="selectSmartFolder('quick')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Quick Notes</span></button></li>
+          <li><button data-smart="bookmarks" onclick="selectSmartFolder('bookmarks')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><span class="w-4 shrink-0 text-center text-xs leading-none" aria-hidden="true">🔖</span><span class="truncate">Bookmarked</span></button></li>
+          <li><button data-smart="todos" onclick="selectSmartFolder('todos')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Todo Lists</span></button></li>
+          <li><button data-smart="most_used" onclick="selectSmartFolder('most_used')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Top 20 Most Used</span></button></li>
         </ul>
       </div>
       <div>
@@ -74,9 +91,12 @@
         <ul id="folders-list" class="space-y-1 text-sm"></ul>
       </div>
     </div>
-    <div class="pt-3 mt-3 border-t border-stone-800 flex items-center justify-between text-xs">
-      <span class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></span>
-      <button onclick="logout()" class="text-amber-400 hover:underline shrink-0 ml-2">Log out</button>
+    <div class="pt-3 mt-3 border-t border-stone-800 text-xs">
+      <p id="sync-note" class="text-stone-400 mb-1 min-h-[1rem]"></p>
+      <div class="flex items-center justify-between">
+        <span class="text-stone-400 truncate">Signed in as <span id="current-user" class="text-stone-200 font-medium"></span></span>
+        <button onclick="logout()" class="text-amber-400 hover:underline shrink-0 ml-2">Log out</button>
+      </div>
     </div>
   </aside>
 
@@ -95,16 +115,16 @@
   </section>
 
   <main id="editor-workspace" class="flex-1 flex flex-col wp-default-paper transition-all duration-200">
-    <header class="px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex items-center justify-between gap-4">
+    <header class="px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 text-xs">
-        <span class="font-medium text-stone-600">Folder Wallpaper:</span>
-        <select id="wallpaper-select" onchange="changeFolderWallpaper()" class="border border-stone-300 rounded px-2 py-1 bg-white text-stone-700">
-          <option value="default-paper">Classic Dot Paper</option>
-          <option value="warm-grid">Warm Aesthetic Grid</option>
-          <option value="minimal-dots">Mint Minimal Dots</option>
-          <option value="pastel-clouds">Pastel Clouds</option>
-          <option value="lavender-dream">Lavender Dream</option>
-        </select>
+        <button id="folder-wp-btn" onclick="openWallpaperPicker('folder')" title="Wallpaper for every note in this folder" class="flex items-center gap-1.5 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
+          <span id="folder-wp-swatch" class="w-4 h-4 rounded border border-stone-300 shrink-0"></span>
+          <span>Folder wallpaper: <span id="folder-wp-name" class="font-semibold"></span></span>
+        </button>
+        <button id="note-wp-btn" onclick="openWallpaperPicker('note')" title="Wallpaper for just this note" class="hidden items-center gap-1.5 bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
+          <span id="note-wp-swatch" class="w-4 h-4 rounded border border-stone-300 shrink-0"></span>
+          <span>Note wallpaper: <span id="note-wp-name" class="font-semibold"></span></span>
+        </button>
       </div>
       <div id="note-toolbar" class="hidden items-center gap-3 text-xs">
         <label class="flex items-center gap-1 cursor-pointer bg-stone-100 px-2 py-1 rounded border border-stone-200">
@@ -115,24 +135,32 @@
           <input type="checkbox" id="note-bookmarked" onchange="saveActiveNote()" />
           <span>🔖 Bookmark</span>
         </label>
-        <button id="encrypt-btn" onclick="handleEncryptionAction()" class="px-2.5 py-1 rounded bg-stone-800 text-white hover:bg-stone-700">🔒 Lock (E2EE)</button>
-        <button onclick="deleteActiveNote()" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 hover:bg-rose-200">Delete</button>
+        <button id="delete-btn" onclick="deleteActiveNote()" class="flex items-center gap-1 cursor-pointer bg-stone-100 px-2 py-1 rounded border border-stone-200 text-rose-600 font-medium hover:bg-rose-50 hover:border-rose-200">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5.5 5.5l.7 10.5h7.6l.7-10.5M8.5 8.75v4.5M11.5 8.75v4.5"/></svg>
+          <span>Delete</span>
+        </button>
       </div>
     </header>
 
-    <div id="empty-state" class="flex-1 flex items-center justify-center text-stone-400 text-sm">
-      Select a note on the left or create a new one to start writing.
+    <div id="empty-state" class="flex-1 flex items-center justify-center">
+      <p class="text-stone-500 text-sm bg-white/90 backdrop-blur-sm px-5 py-3 rounded-xl border border-stone-200/80 shadow-sm">Select a note on the left or create a new one to start writing.</p>
     </div>
 
     <div id="editor-container" class="hidden flex-1 flex flex-col p-8 max-w-3xl w-full mx-auto overflow-y-auto">
-      <div class="flex items-center justify-between mb-2 text-xs text-stone-400">
-        <span id="note-meta-info"></span>
-        <span id="save-status" class="text-emerald-600 font-medium"></span>
+      <div class="mb-3 bg-white/90 backdrop-blur-sm rounded-xl border border-stone-200/80 shadow-sm px-4 py-3">
+        <div class="flex items-center justify-between mb-1 text-xs text-stone-500">
+          <span id="note-meta-info"></span>
+          <span id="save-status" class="text-emerald-600 font-medium"></span>
+        </div>
+        <input id="note-title" type="text" maxlength="200" placeholder="Note Title..." oninput="debouncedSave()" class="w-full text-2xl font-bold bg-transparent focus:outline-none text-stone-900 disabled:text-stone-400" />
       </div>
-      <input id="note-title" type="text" placeholder="Note Title..." oninput="debouncedSave()" class="text-2xl font-bold bg-transparent border-b border-transparent focus:border-stone-300 focus:outline-none pb-2 mb-4 text-stone-900" />
-      <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave()" class="flex-1 w-full bg-white/75 backdrop-blur-sm p-4 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none resize-none leading-relaxed text-stone-800"></textarea>
+      <div id="lock-banner" class="hidden mb-3 items-center justify-between gap-3 bg-amber-50/95 border border-amber-200 text-amber-900 text-sm rounded-xl px-4 py-3">
+        <span id="lock-message"></span>
+        <button id="lock-unlock-btn" onclick="unlockLegacyNote()" class="shrink-0 px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg">Unlock</button>
+      </div>
+      <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave()" class="flex-1 w-full bg-white/90 backdrop-blur-sm p-4 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
 
-      <div id="todo-container" class="hidden flex-1 flex flex-col bg-white/80 backdrop-blur-sm p-5 rounded-xl border border-stone-200 shadow-sm">
+      <div id="todo-container" class="hidden flex-1 flex flex-col bg-white/90 backdrop-blur-sm p-5 rounded-xl border border-stone-200 shadow-sm">
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="font-semibold text-stone-800">Tap-to-Disappear Todo List</h3>
@@ -141,13 +169,29 @@
           <span id="todo-count-badge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-xs">0 / 10</span>
         </div>
         <form onsubmit="addTodoItem(event)" class="flex gap-2 mb-4">
-          <input id="new-todo-input" type="text" placeholder="Add a todo item..." class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-emerald-600" />
+          <input id="new-todo-input" type="text" maxlength="300" placeholder="Add a todo item..." class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-emerald-600" />
           <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg">Add</button>
         </form>
         <ul id="todo-items-list" class="space-y-2 overflow-y-auto"></ul>
       </div>
     </div>
   </main>
+
+  <!-- Wallpaper picker -->
+  <div id="wp-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeWallpaperPicker()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto p-5" role="dialog" aria-modal="true" aria-labelledby="wp-title">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h3 id="wp-title" class="font-semibold text-stone-900"></h3>
+          <p id="wp-sub" class="text-xs text-stone-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeWallpaperPicker()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div id="wp-grid" class="grid grid-cols-3 gap-3 mt-4"></div>
+      <p id="wp-msg" class="text-xs min-h-[1rem] mt-3 text-stone-500"></p>
+      <input id="wp-file" type="file" accept="image/*" class="hidden" onchange="handleWallpaperFile(this)" />
+    </div>
+  </div>
 
   <script>
     // If the server ever says "not logged in" (e.g. the session expired), show the login screen.
@@ -163,109 +207,198 @@
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+    const $ = id => document.getElementById(id);
+    const FOLDER_ICON = '<svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>';
 
+    // ===================== Encryption (automatic) =====================
+    // Your password is stretched into 64 bytes in this browser. The first half is the login secret sent to the
+    // server (so the server never sees your password). The second half is the encryption key, which never leaves
+    // this browser. Note titles, text and todo items are encrypted with it before they are sent.
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const KDF_ITERATIONS = 300000;
+    const SEAL_RE = /^e1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/;
+    let cryptoKey = null;
+
+    function bytesToB64(bytes) {
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    }
+    function b64ToBytes(b64) {
+      const bin = atob(b64), out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    const toB64Url = bytes => bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    function fromB64Url(s) {
+      s = s.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      return b64ToBytes(s);
+    }
+
+    async function deriveFromPassword(username, password) {
+      const material = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+      const salt = enc.encode('notes-mvp/v1/' + username.trim().toLowerCase());
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: KDF_ITERATIONS, hash: 'SHA-512' }, material, 512));
+      const secret = Array.from(bits.slice(0, 32), b => b.toString(16).padStart(2, '0')).join('');
+      return { secret, keyBytes: bits.slice(32) };
+    }
+    const importNoteKey = keyBytes => crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+    async function seal(text) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, enc.encode(text)));
+      return 'e1.' + toB64Url(iv) + '.' + toB64Url(ct);
+    }
+    // Returns { text, plain } where plain means "was stored unencrypted" (older notes), or { failed: true }.
+    async function unseal(value) {
+      if (!value) return { text: '', plain: false };
+      if (!SEAL_RE.test(value)) return { text: value, plain: true };
+      try {
+        const [, iv, ct] = value.split('.');
+        return { text: dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64Url(iv) }, cryptoKey, fromB64Url(ct))), plain: false };
+      } catch { return { failed: true, text: '' }; }
+    }
+
+    // Turns a note as stored on the server into the readable version this page works with.
+    //   _lock: 'legacy' = locked with its own passphrase by the old version, 'failed' = could not be decrypted
+    //   _needsSeal: stored unencrypted by an older version; gets encrypted automatically
+    async function hydrate(n) {
+      n._lock = null; n._needsSeal = false;
+      if (n.is_encrypted && n.encryption_iv) { n._lock = 'legacy'; n.todo_items = n.todo_items || []; return n; }
+      const t = await unseal(n.title);
+      const c = n.note_type === 'todo' ? { text: n.content || '', plain: false } : await unseal(n.content);
+      const items = await Promise.all((n.todo_items || []).map(unseal));
+      if (t.failed || c.failed || items.some(i => i.failed)) { n._lock = 'failed'; n.title = t.failed ? 'Locked note' : t.text; n.todo_items = []; return n; }
+      n.title = t.text; n.content = c.text; n.todo_items = items.map(i => i.text);
+      n._needsSeal = !!(t.plain || c.plain || items.some(i => i.plain));
+      return n;
+    }
+
+    // ===================== Sign in / sign up =====================
     let authMode = 'login';
-    function showAuth(msg) {
-      document.getElementById('auth-loading').classList.add('hidden');
-      document.getElementById('auth-form-wrap').classList.remove('hidden');
-      document.getElementById('auth-overlay').classList.remove('hidden');
-      document.getElementById('auth-error').textContent = msg || '';
+    function setAuthMode(mode, username) {
+      authMode = mode;
+      const reg = mode === 'register', unlock = mode === 'unlock';
+      $('auth-subtitle').textContent = unlock ? 'Enter your password to unlock your notes.' : reg ? 'Create an account to keep your notes private.' : 'Log in to see your notes.';
+      $('auth-submit').textContent = unlock ? 'Unlock' : reg ? 'Create account' : 'Log in';
+      $('auth-switch-text').textContent = reg ? 'Already have an account?' : 'New here?';
+      $('auth-switch').textContent = reg ? 'Log in' : 'Create an account';
+      $('auth-hint').classList.toggle('hidden', !reg);
+      $('auth-switch-row').classList.toggle('hidden', unlock);
+      $('auth-logout-row').classList.toggle('hidden', !unlock);
+      $('auth-password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+      $('auth-password').setAttribute('minlength', reg ? '8' : '1');
+      $('auth-username').readOnly = unlock;
+      if (unlock) $('auth-username').value = username || '';
+      $('auth-error').textContent = '';
     }
+    function showAuth(msg, mode, username) {
+      $('auth-loading').classList.add('hidden');
+      $('auth-form-wrap').classList.remove('hidden');
+      $('auth-overlay').classList.remove('hidden');
+      setAuthMode(mode || (authMode === 'register' ? 'register' : 'login'), username);
+      $('auth-error').textContent = msg || '';
+    }
+    function toggleAuthMode() { setAuthMode(authMode === 'login' ? 'register' : 'login'); }
 
-    function toggleAuthMode() {
-      authMode = authMode === 'login' ? 'register' : 'login';
-      const reg = authMode === 'register';
-      document.getElementById('auth-subtitle').textContent = reg ? 'Create an account to keep your notes private.' : 'Log in to see your notes.';
-      document.getElementById('auth-submit').textContent = reg ? 'Create account' : 'Log in';
-      document.getElementById('auth-switch-text').textContent = reg ? 'Already have an account?' : 'New here?';
-      document.getElementById('auth-switch').textContent = reg ? 'Log in' : 'Create an account';
-      document.getElementById('auth-hint').classList.toggle('hidden', !reg);
-      document.getElementById('auth-password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
-      document.getElementById('auth-password').setAttribute('minlength', reg ? '8' : '1');
-      document.getElementById('auth-error').textContent = '';
-    }
+    const postJson = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
     async function submitAuth(e) {
       e.preventDefault();
-      const btn = document.getElementById('auth-submit'), label = btn.textContent;
+      const btn = $('auth-submit'), label = btn.textContent, err = $('auth-error');
+      const username = $('auth-username').value.trim(), password = $('auth-password').value;
+      err.textContent = '';
+      if (authMode === 'register' && password.length < 8) { err.textContent = 'Password must be at least 8 characters.'; return; }
       btn.disabled = true; btn.textContent = 'One moment…';
-      document.getElementById('auth-error').textContent = '';
       try {
-        const res = await fetch(authMode === 'login' ? '/api/auth/login' : '/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: document.getElementById('auth-username').value.trim(), password: document.getElementById('auth-password').value })
-        });
-        if (res.ok) { await startSession(await res.json()); return; }
+        const d = await deriveFromPassword(username, password);
+        let res;
+        if (authMode === 'register') {
+          res = await postJson('/api/auth/register', { username, password: d.secret });
+        } else {
+          res = await postJson('/api/auth/login', { username, password: d.secret });
+          if (res.status === 401) {
+            // Accounts made before notes were encrypted automatically still log in with the plain password.
+            // If that works, move the account over to the new kind of login (once).
+            const legacy = await postJson('/api/auth/login', { username, password });
+            if (legacy.ok) {
+              const up = await postJson('/api/auth/upgrade', { old_password: password, new_password: d.secret });
+              res = up.ok ? legacy : up;
+            }
+          }
+        }
+        if (res.ok) {
+          cryptoKey = await importNoteKey(d.keyBytes);
+          try { sessionStorage.setItem('notes_key', JSON.stringify({ u: username.toLowerCase(), k: bytesToB64(d.keyBytes) })); } catch {}
+          await startSession(await res.json());
+          return;
+        }
         const body = await res.json().catch(() => ({}));
-        document.getElementById('auth-error').textContent = typeof body.detail === 'string'
+        err.textContent = typeof body.detail === 'string'
           ? body.detail
           : 'Username: 3–30 letters, numbers, or underscores. Password: at least 8 characters.';
       } catch {
-        document.getElementById('auth-error').textContent = 'Could not reach the server. Please try again.';
+        err.textContent = 'Could not reach the server. Please try again.';
       } finally {
         btn.disabled = false; btn.textContent = label;
       }
     }
 
+    let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, saveTimer = null;
+    let loadSeq = 0, editSeq = 0, searchTimer = null, sessionGen = 0, migrationChecked = false, migrating = false;
+    let viewWallpapers = {}, wallpapers = [], wallpapersLoaded = false;
+
     function resetState() {
       folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all';
-      activeNote = null; decryptedPlaintextCache = {}; clearTimeout(saveTimer);
-      document.getElementById('editor-container').classList.add('hidden');
-      document.getElementById('note-toolbar').classList.add('hidden');
-      document.getElementById('note-toolbar').classList.remove('flex');
-      document.getElementById('empty-state').classList.remove('hidden');
-      document.getElementById('search-input').value = '';
+      activeNote = null; clearTimeout(saveTimer); sessionGen++;
+      viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
+      closeWallpaperPicker();
+      $('editor-container').classList.add('hidden');
+      $('note-toolbar').classList.add('hidden');
+      $('note-toolbar').classList.remove('flex');
+      $('empty-state').classList.remove('hidden');
+      $('search-input').value = '';
+      $('sync-note').textContent = '';
     }
 
     async function startSession(user) {
       resetState();
-      document.getElementById('current-user').textContent = user.username;
-      document.getElementById('auth-password').value = '';
-      document.getElementById('auth-overlay').classList.add('hidden');
+      $('current-user').textContent = user.username;
+      $('auth-password').value = '';
+      $('auth-overlay').classList.add('hidden');
       selectSmartFolder('all');   // starts loading the notes right away
-      await loadFolders();        // loads the folders at the same time and draws the sidebar
+      await Promise.all([loadFolders(), loadViewWallpapers()]);   // sidebar and wallpapers load at the same time
     }
 
     async function logout() {
+      try { sessionStorage.removeItem('notes_key'); } catch {}
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
       location.reload();
-    }
-
-    let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, decryptedPlaintextCache = {}, saveTimer = null;
-    let loadSeq = 0, editSeq = 0, searchTimer = null;
-    const enc = new TextEncoder(), dec = new TextDecoder();
-
-    function bufToBase64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
-    function base64ToBuf(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
-
-    async function deriveKey(passphrase, saltBytes) {
-      const keyMaterial = await window.crypto.subtle.importKey('raw', enc.encode(passphrase), { name: 'PBKDF2' }, false, ['deriveKey']);
-      return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' }, keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    }
-
-    async function encryptClientSide(plaintext, passphrase) {
-      const salt = window.crypto.getRandomValues(new Uint8Array(16));
-      const iv = window.crypto.getRandomValues(new Uint8Array(12));
-      const key = await deriveKey(passphrase, salt);
-      const ciphertextBuf = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
-      return { ciphertext: bufToBase64(ciphertextBuf), iv: bufToBase64(iv), salt: bufToBase64(salt) };
-    }
-
-    async function decryptClientSide(ciphertextB64, ivB64, saltB64, passphrase) {
-      const key = await deriveKey(passphrase, base64ToBuf(saltB64));
-      const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBuf(ivB64) }, key, base64ToBuf(ciphertextB64));
-      return dec.decode(plainBuf);
     }
 
     async function initApp() {
       try {
         const res = await fetch('/api/auth/me');
-        if (res.ok) { await startSession(await res.json()); return; }
+        if (res.ok) {
+          const user = await res.json();
+          // The encryption key only lives in this tab. A new tab or a closed browser asks for the password again.
+          try {
+            const saved = JSON.parse(sessionStorage.getItem('notes_key') || 'null');
+            if (saved && saved.u === user.username) {
+              cryptoKey = await importNoteKey(b64ToBytes(saved.k));
+              await startSession(user);
+              return;
+            }
+          } catch {}
+          showAuth('', 'unlock', user.username);
+          return;
+        }
       } catch {}
       showAuth('');
     }
 
+    // ===================== Folders and views =====================
     async function loadFolders() {
       const res = await fetch('/api/folders');
       if (!res.ok) return;
@@ -275,58 +408,237 @@
 
     // Draws the sidebar from the folders we already have (no network request).
     function renderFolders() {
-      document.getElementById('folders-list').innerHTML = folders.map(f => `
+      $('folders-list').innerHTML = folders.map(f => `
         <li>
-          <button onclick="selectFolder(${f.id})" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center justify-between ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
-            <span class="truncate">📂 ${esc(f.name)}</span>
+          <button onclick="selectFolder(${f.id})" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
+            ${FOLDER_ICON}<span class="truncate">${esc(f.name)}</span>
           </button>
         </li>
       `).join('');
+      document.querySelectorAll('[data-smart]').forEach(b => {
+        const on = b.dataset.smart === currentSmartFolder;
+        b.classList.toggle('bg-stone-800', on); b.classList.toggle('text-amber-400', on); b.classList.toggle('font-semibold', on);
+      });
       applyCurrentWallpaper();
     }
 
     async function createNewFolder() {
       const name = prompt('Folder name:');
       if (!name || !name.trim()) return;
-      const res = await fetch('/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }) });
+      const res = await postJson('/api/folders', { name: name.trim() });
       if (res.ok) { const f = await res.json(); folders.push(f); selectFolder(f.id); }
     }
 
     function selectFolder(id) {
       currentFolderId = id; currentSmartFolder = null;
-      document.getElementById('current-view-title').textContent = (folders.find(f => f.id === id) || {}).name || 'Folder';
+      $('current-view-title').textContent = (folders.find(f => f.id === id) || {}).name || 'Folder';
       renderFolders(); loadNotes();
     }
 
     function selectSmartFolder(key) {
       currentSmartFolder = key; currentFolderId = null;
       const titles = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used' };
-      document.getElementById('current-view-title').textContent = titles[key] || 'Notes';
+      $('current-view-title').textContent = titles[key] || 'Notes';
       renderFolders(); loadNotes();
     }
 
+    // ===================== Wallpapers =====================
+    const PRESETS = [
+      { id: 'default-paper', name: 'Classic Dot Paper' },
+      { id: 'warm-grid', name: 'Warm Aesthetic Grid' },
+      { id: 'minimal-dots', name: 'Mint Minimal Dots' },
+      { id: 'pastel-clouds', name: 'Pastel Clouds' },
+      { id: 'lavender-dream', name: 'Lavender Dream' },
+      { id: 'night-sky', name: 'Night Sky' },
+    ];
+    function normWp(id) {
+      return PRESETS.some(p => p.id === id) || /^custom:\d+$/.test(id || '') ? id : 'default-paper';
+    }
+    const wpClass = id => (id = normWp(id)).startsWith('custom:') ? '' : 'wp-' + id;
+    const wpStyle = id => (id = normWp(id)).startsWith('custom:')
+      ? `background-image:url(/api/wallpapers/${id.slice(7)});background-size:cover;background-position:center;background-color:#d6d3d1;` : '';
+    function wpName(id) {
+      id = normWp(id);
+      if (id.startsWith('custom:')) { const w = wallpapers.find(x => 'custom:' + x.id === id); return w ? w.name : 'Custom image'; }
+      return PRESETS.find(p => p.id === id).name;
+    }
+    function paintWp(el, id, baseClass) {
+      el.className = (baseClass + ' ' + wpClass(id)).trim();
+      el.style.cssText = wpStyle(id);
+    }
+
+    // The wallpaper of whichever folder (or built-in view) is being looked at.
+    function contextWallpaperId() {
+      if (currentFolderId) { const f = folders.find(x => x.id === currentFolderId); return f ? f.wallpaper : 'default-paper'; }
+      return viewWallpapers[currentSmartFolder] || 'default-paper';
+    }
+    // A note's own wallpaper wins; otherwise it takes on the wallpaper of the folder it is viewed in.
+    function effectiveWallpaperId() { return (activeNote && activeNote.wallpaper) || contextWallpaperId(); }
+
     function applyCurrentWallpaper() {
-      const workspace = document.getElementById('editor-workspace');
-      let wp = 'default-paper';
-      if (currentFolderId) { const f = folders.find(x => x.id === currentFolderId); if (f) wp = f.wallpaper; }
-      else if (activeNote) { const f = folders.find(x => x.id === activeNote.folder_id); if (f) wp = f.wallpaper; }
-      document.getElementById('wallpaper-select').value = wp;
-      workspace.className = `flex-1 flex flex-col transition-all duration-200 wp-${wp}`;
+      paintWp($('editor-workspace'), effectiveWallpaperId(), 'flex-1 flex flex-col transition-all duration-200');
+      const ctx = contextWallpaperId();
+      paintWp($('folder-wp-swatch'), ctx, 'w-4 h-4 rounded border border-stone-300 shrink-0');
+      $('folder-wp-name').textContent = wpName(ctx);
+      const noteBtn = $('note-wp-btn');
+      noteBtn.classList.toggle('hidden', !activeNote); noteBtn.classList.toggle('flex', !!activeNote);
+      if (activeNote) {
+        paintWp($('note-wp-swatch'), activeNote.wallpaper || ctx, 'w-4 h-4 rounded border border-stone-300 shrink-0');
+        $('note-wp-name').textContent = activeNote.wallpaper ? wpName(activeNote.wallpaper) : 'Default';
+      }
     }
 
-    async function changeFolderWallpaper() {
-      const fid = currentFolderId || (activeNote ? activeNote.folder_id : (folders[0] && folders[0].id));
-      if (!fid) return;
-      const wp = document.getElementById('wallpaper-select').value;
-      const f = folders.find(x => x.id === fid);
-      if (f) { f.wallpaper = wp; applyCurrentWallpaper(); }   // show it immediately, then save
-      const res = await fetch(`/api/folders/${fid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: wp }) });
-      if (!res.ok) await loadFolders();                        // server refused: go back to what it has
+    async function loadViewWallpapers() {
+      const res = await fetch('/api/view-wallpapers');
+      if (!res.ok) return;
+      viewWallpapers = await res.json();
+      applyCurrentWallpaper();
+    }
+    async function loadWallpapers() {
+      const res = await fetch('/api/wallpapers');
+      if (!res.ok) return;
+      wallpapers = await res.json(); wallpapersLoaded = true;
     }
 
+    async function setFolderWallpaper(id) {
+      if (currentFolderId) {
+        const f = folders.find(x => x.id === currentFolderId);
+        if (!f) return;
+        f.wallpaper = id; applyCurrentWallpaper();          // show it immediately, then save
+        const res = await fetch(`/api/folders/${f.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: id }) });
+        if (!res.ok) await loadFolders();                    // server refused: go back to what it has
+      } else {
+        const key = currentSmartFolder;
+        viewWallpapers[key] = id; applyCurrentWallpaper();
+        const res = await fetch(`/api/view-wallpapers/${key}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: id }) });
+        if (!res.ok) await loadViewWallpapers();
+      }
+    }
+
+    // id = null means "Default": follow whichever folder the note is viewed in.
+    async function setNoteWallpaper(id) {
+      const n = activeNote;
+      if (!n) return;
+      n.wallpaper = id;
+      const inList = notes.find(x => x.id === n.id);
+      if (inList) inList.wallpaper = id;
+      applyCurrentWallpaper();
+      const res = await fetch(`/api/notes/${n.id}?touch=false`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: id }) });   // a wallpaper is not an edit
+      if (!res.ok) await loadNotes();
+    }
+
+    let wpMode = 'folder';
+    function openWallpaperPicker(mode) {
+      if (mode === 'note' && !activeNote) return;
+      wpMode = mode;
+      $('wp-title').textContent = mode === 'note' ? 'Wallpaper for this note' : `Wallpaper for ${$('current-view-title').textContent}`;
+      $('wp-sub').textContent = mode === 'note'
+        ? 'Pick Default to follow whichever folder this note is viewed in.'
+        : 'Every note and todo list here uses it, except ones with their own wallpaper.';
+      $('wp-msg').textContent = ''; $('wp-msg').className = 'text-xs min-h-[1rem] mt-3 text-stone-500';
+      $('wp-modal').classList.remove('hidden'); $('wp-modal').classList.add('flex');
+      renderWallpaperGrid();
+      if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
+    }
+    function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWallpaperPicker(); });
+
+    function wpMessage(text, isError) {
+      $('wp-msg').textContent = text;
+      $('wp-msg').className = 'text-xs min-h-[1rem] mt-3 ' + (isError ? 'text-rose-600' : 'text-stone-500');
+    }
+
+    function renderWallpaperGrid() {
+      const note = wpMode === 'note';
+      const current = note ? (activeNote && activeNote.wallpaper) || null : contextWallpaperId();
+      const tile = (key, previewId, label, extra = '') => {
+        const selected = key === (current === null ? '__default__' : normWp(current));
+        return `
+          <div class="relative">
+            <button data-wp="${esc(key)}" onclick="pickWallpaper(this.dataset.wp)" class="w-full text-left group">
+              <div class="${wpClass(previewId)} h-20 rounded-lg border ${selected ? 'border-amber-500 ring-2 ring-amber-400' : 'border-stone-300 group-hover:border-stone-400'}" style="${wpStyle(previewId)}"></div>
+              <p class="mt-1 text-xs truncate ${selected ? 'font-semibold text-amber-700' : 'text-stone-600'}">${esc(label)}</p>
+            </button>${extra}
+          </div>`;
+      };
+      let html = '';
+      if (note) html += tile('__default__', contextWallpaperId(), 'Default (matches folder)');
+      html += PRESETS.map(p => tile(p.id, p.id, p.name)).join('');
+      html += wallpapers.map(w => tile('custom:' + w.id, 'custom:' + w.id, w.name,
+        `<button onclick="deleteUploadedWallpaper(${w.id})" title="Delete this wallpaper" aria-label="Delete ${esc(w.name)}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/55 hover:bg-rose-600 text-white text-xs leading-none flex items-center justify-center">&times;</button>`)).join('');
+      html += `
+        <div>
+          <button onclick="$('wp-file').click()" class="w-full">
+            <div class="h-20 rounded-lg border-2 border-dashed border-stone-300 hover:border-amber-500 hover:bg-amber-50 flex items-center justify-center text-stone-500 text-xs font-medium">+ Upload image</div>
+            <p class="mt-1 text-xs text-stone-400 text-left">${wallpapers.length} / 12 uploaded</p>
+          </button>
+        </div>`;
+      $('wp-grid').innerHTML = html;
+    }
+
+    async function pickWallpaper(key) {
+      closeWallpaperPicker();
+      if (wpMode === 'note') await setNoteWallpaper(key === '__default__' ? null : key);
+      else await setFolderWallpaper(key);
+    }
+
+    // Shrinks a picked image to a screen-sized JPEG so it uploads quickly and stays small in the database.
+    async function imageToJpeg(file) {
+      if (file.size > 30e6) throw new Error('too big');
+      const bmp = await createImageBitmap(file);
+      let scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
+        for (const q of [0.85, 0.7, 0.55]) {
+          const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+          if (blob && blob.size <= 1400000) return blob;
+        }
+        scale *= 0.75;
+      }
+      throw new Error('too big');
+    }
+
+    async function handleWallpaperFile(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      wpMessage('Preparing your image…');
+      let blob;
+      try { blob = await imageToJpeg(file); } catch { wpMessage('Could not read that image. Try a JPG or PNG.', true); return; }
+      wpMessage('Uploading…');
+      const name = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 60) || 'My wallpaper';
+      let res;
+      try { res = await fetch('/api/wallpapers?name=' + encodeURIComponent(name), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }); }
+      catch { wpMessage('Could not reach the server. Please try again.', true); return; }
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        wpMessage(typeof b.detail === 'string' ? b.detail : 'Upload failed. Please try again.', true);
+        return;
+      }
+      wallpapers.push(await res.json());
+      await pickWallpaper('custom:' + wallpapers[wallpapers.length - 1].id);
+    }
+
+    async function deleteUploadedWallpaper(id) {
+      if (!confirm('Delete this wallpaper? Anything using it goes back to the default.')) return;
+      const res = await fetch(`/api/wallpapers/${id}`, { method: 'DELETE' });
+      if (!res.ok) { wpMessage('Could not delete it. Please try again.', true); return; }
+      const ref = 'custom:' + id;
+      wallpapers = wallpapers.filter(w => w.id !== id);
+      folders.forEach(f => { if (f.wallpaper === ref) f.wallpaper = 'default-paper'; });
+      Object.keys(viewWallpapers).forEach(k => { if (viewWallpapers[k] === ref) delete viewWallpapers[k]; });
+      notes.forEach(n => { if (n.wallpaper === ref) n.wallpaper = null; });
+      if (activeNote && activeNote.wallpaper === ref) activeNote.wallpaper = null;
+      renderWallpaperGrid(); applyCurrentWallpaper();
+    }
+
+    // ===================== Notes list =====================
     function debouncedSearch() {
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadNotes, 250);
+      searchTimer = setTimeout(renderNotesList, 120);   // searching happens in this browser, because the server only holds encrypted text
     }
 
     // Same ordering the server uses: global first, then bookmarked, then most recently updated.
@@ -336,65 +648,113 @@
 
     // After a save, swap the saved note into the list we already have instead of re-downloading everything.
     function applySavedNoteToList(saved, forceReload) {
-      const searching = document.getElementById('search-input').value.trim() !== '';
       const i = notes.findIndex(n => n.id === saved.id);
-      if (forceReload || searching || i === -1 || currentSmartFolder === 'most_used') { loadNotes(); return; }
+      if (forceReload || i === -1 || currentSmartFolder === 'most_used') { loadNotes(); return; }
       notes[i] = saved;
       notes.sort(compareNotes);
       renderNotesList();
     }
 
     async function loadNotes() {
-      const mySeq = ++loadSeq;
+      const mySeq = ++loadSeq, gen = sessionGen;
       const p = new URLSearchParams();
       if (currentFolderId) p.set('folder_id', currentFolderId);
       if (currentSmartFolder) p.set('smart_folder', currentSmartFolder);
-      const s = document.getElementById('search-input').value.trim();
-      if (s) p.set('search', s);
       const res = await fetch(`/api/notes?${p.toString()}`);
       if (!res.ok) return;
-      const list = await res.json();
-      if (mySeq !== loadSeq) return;   // a newer request has started; don't let this older answer overwrite it
+      const list = await Promise.all((await res.json()).map(hydrate));
+      if (mySeq !== loadSeq || gen !== sessionGen) return;   // a newer request has started; don't let this older answer overwrite it
       notes = list;
       renderNotesList();
+      if (!migrationChecked && currentSmartFolder === 'all') { migrationChecked = true; migratePlaintextNotes(list); }
+    }
+
+    // Notes written by older versions are stored as plain text. Encrypt them once, oldest first so the order stays the same.
+    async function migratePlaintextNotes(list) {
+      const todo = list.filter(n => n._needsSeal && !n._lock).sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at));
+      if (!todo.length || migrating) return;
+      migrating = true;
+      const gen = sessionGen;
+      try {
+        for (let i = 0; i < todo.length; i++) {
+          if (gen !== sessionGen) return;
+          const n = todo[i];
+          if (activeNote && activeNote.id === n.id) continue;   // it gets encrypted the next time it is saved
+          $('sync-note').textContent = `Encrypting your notes… ${i + 1}/${todo.length}`;
+          const body = { title: await seal(n.title) };
+          if (n.note_type === 'regular') body.content = await seal(n.content || '');
+          if (n.todo_items.length) body.todo_items = await Promise.all(n.todo_items.map(seal));
+          const res = await fetch(`/api/notes/${n.id}?touch=false`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });   // not an edit: keeps the list order
+          if (!res.ok) return;
+        }
+      } finally {
+        migrating = false;
+        if (gen === sessionGen) { $('sync-note').textContent = ''; loadNotes(); }
+      }
+    }
+
+    function visibleNotes() {
+      const q = $('search-input').value.trim().toLowerCase();
+      if (!q) return notes;
+      return notes.filter(n => (n.title || '').toLowerCase().includes(q)
+        || (!n._lock && (n.content || '').toLowerCase().includes(q))
+        || (n.todo_items || []).some(t => t.toLowerCase().includes(q)));
+    }
+
+    function notePreview(n) {
+      if (n._lock === 'legacy') return 'Locked with an old passphrase';
+      if (n._lock === 'failed') return 'Could not be decrypted';
+      if (n.note_type === 'todo') return `Todo list · ${(n.todo_items || []).length}/${n.max_items_rule}`;
+      return (n.content || '').slice(0, 200);
     }
 
     function renderNotesList() {
-      const container = document.getElementById('notes-list');
-      if (!notes.length) { container.innerHTML = `<p class="p-6 text-xs text-stone-400 text-center">No notes found.</p>`; return; }
-      container.innerHTML = notes.map(n => `
+      const container = $('notes-list'), shown = visibleNotes();
+      if (!shown.length) {
+        container.innerHTML = `<p class="p-6 text-xs text-stone-400 text-center">${notes.length ? 'No matching notes.' : 'No notes found.'}</p>`;
+        return;
+      }
+      container.innerHTML = shown.map(n => `
         <div onclick="openNote(${n.id})" class="p-3.5 cursor-pointer hover:bg-stone-50 transition ${activeNote && activeNote.id === n.id ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''}">
           <div class="flex items-center justify-between gap-2 mb-1">
             <h4 class="font-semibold text-sm text-stone-800 truncate">${esc(n.title || 'Untitled')}</h4>
             <div class="flex items-center gap-1 shrink-0">
-              ${n.is_global ? '🌐' : ''} ${n.is_encrypted ? '🔒' : ''} ${n.is_bookmarked ? '🔖' : ''}
+              ${n.is_global ? '🌐' : ''} ${n.is_bookmarked ? '🔖' : ''}
             </div>
           </div>
-          <p class="text-xs text-stone-500 truncate">${n.note_type === 'todo' ? `✅ Todo List (${(n.todo_items || []).length}/${n.max_items_rule})` : (n.is_encrypted ? 'Encrypted' : esc(n.content || ''))}</p>
+          <p class="text-xs text-stone-500 truncate">${esc(notePreview(n))}</p>
         </div>
       `).join('');
     }
 
+    // ===================== Editor =====================
     async function createNewNote(type) {
       const fid = currentFolderId || (folders[0] && folders[0].id);
       if (!fid) return;
-      const res = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder_id: fid, title: type === 'todo' ? 'New Todo List' : 'Untitled Note', note_type: type, todo_items: [], max_items_rule: 10 }) });
-      if (res.ok) { const n = await res.json(); showNote(n); loadNotes(); }
+      const title = type === 'todo' ? 'New Todo List' : 'Untitled Note';
+      const body = { folder_id: fid, title: await seal(title), note_type: type, todo_items: [], max_items_rule: 10 };
+      if (type === 'regular') body.content = await seal('');
+      const res = await postJson('/api/notes', body);
+      if (res.ok) {
+        const n = await res.json();
+        Object.assign(n, { title, content: '', todo_items: [], _lock: null, _needsSeal: false });
+        showNote(n); loadNotes();
+      }
     }
 
     async function openNote(id) {
       const cached = notes.find(n => n.id === id);
       if (!cached) {
         const res = await fetch(`/api/notes/${id}`);
-        if (res.ok) showNote(await res.json());
+        if (res.ok) showNote(await hydrate(await res.json()));
         return;
       }
       showNote({ ...cached });                       // instant: the list already holds the whole note
       const seqAtOpen = editSeq;
       const res = await fetch(`/api/notes/${id}`);   // counts the view and fetches the latest copy
       if (!res.ok) return;
-      const fresh = await res.json();
-      const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_encrypted, n.is_global, n.is_bookmarked]);
+      const fresh = await hydrate(await res.json());
+      const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_global, n.is_bookmarked, n.wallpaper || null, n._lock]);
       // Only swap in the server's copy if it differs and nothing has been typed or saved in the meantime.
       if (activeNote && activeNote.id === id && editSeq === seqAtOpen && sig(fresh) !== sig(activeNote)) showNote(fresh);
     }
@@ -403,83 +763,88 @@
       activeNote = note;
       applyCurrentWallpaper();
 
-      document.getElementById('empty-state').classList.add('hidden');
-      document.getElementById('editor-container').classList.remove('hidden');
-      document.getElementById('note-toolbar').classList.remove('hidden');
-      document.getElementById('note-toolbar').classList.add('flex');
+      $('empty-state').classList.add('hidden');
+      $('editor-container').classList.remove('hidden');
+      $('note-toolbar').classList.remove('hidden');
+      $('note-toolbar').classList.add('flex');
 
-      document.getElementById('note-title').value = activeNote.title;
-      document.getElementById('note-global').checked = activeNote.is_global;
-      document.getElementById('note-bookmarked').checked = activeNote.is_bookmarked;
+      $('note-title').value = note.title;
+      $('note-title').disabled = note._lock === 'failed';
+      $('note-global').checked = note.is_global;
+      $('note-bookmarked').checked = note.is_bookmarked;
 
-      const cb = document.getElementById('note-content'), tb = document.getElementById('todo-container');
-      if (activeNote.note_type === 'todo') {
+      const cb = $('note-content'), tb = $('todo-container'), banner = $('lock-banner');
+      banner.classList.add('hidden'); banner.classList.remove('flex');
+      if (note.note_type === 'todo') {
         cb.classList.add('hidden'); tb.classList.remove('hidden'); renderTodoItems();
       } else {
         tb.classList.add('hidden'); cb.classList.remove('hidden');
-        if (activeNote.is_encrypted) {
-          cb.value = decryptedPlaintextCache[activeNote.id] || `[Encrypted Note - Click Lock to Decrypt]`;
-          cb.disabled = decryptedPlaintextCache[activeNote.id] === undefined;
+        if (note._lock) {
+          cb.value = ''; cb.disabled = true; cb.placeholder = '';
+          $('lock-message').textContent = note._lock === 'legacy'
+            ? 'This note was locked with its own passphrase by an older version of the app.'
+            : 'This note could not be decrypted with your current password.';
+          $('lock-unlock-btn').classList.toggle('hidden', note._lock !== 'legacy');
+          banner.classList.remove('hidden'); banner.classList.add('flex');
         } else {
-          cb.value = activeNote.content; cb.disabled = false;
+          cb.value = note.content; cb.disabled = false; cb.placeholder = 'Jot down your thoughts...';
         }
       }
       renderNotesList();
     }
 
     function debouncedSave() {
-      document.getElementById('save-status').textContent = 'Saving...';
+      $('save-status').textContent = 'Saving...';
       clearTimeout(saveTimer);
       editSeq++;
       saveTimer = setTimeout(() => saveActiveNote(false), 400);
     }
 
     async function saveActiveNote(refreshList = true) {
-      if (!activeNote) return;
-      const id = activeNote.id, seq = ++editSeq;
-      const res = await fetch(`/api/notes/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: document.getElementById('note-title').value,
-          is_global: document.getElementById('note-global').checked,
-          is_bookmarked: document.getElementById('note-bookmarked').checked,
-          content: activeNote.note_type === 'regular' && !activeNote.is_encrypted ? document.getElementById('note-content').value : activeNote.content
-        })
-      });
-      const status = document.getElementById('save-status');
+      if (!activeNote || activeNote._lock === 'failed') return;
+      const note = activeNote, id = note.id, seq = ++editSeq;
+      const titleText = $('note-title').value, global = $('note-global').checked, bookmarked = $('note-bookmarked').checked;
+      const isRegular = note.note_type === 'regular' && !note._lock;
+      const contentText = isRegular ? $('note-content').value : null;
+      const body = { title: await seal(titleText), is_global: global, is_bookmarked: bookmarked };
+      if (isRegular) body.content = await seal(contentText);
+      const res = await fetch(`/api/notes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const status = $('save-status');
       if (!res.ok) { if (activeNote && activeNote.id === id) status.textContent = 'Save failed. Check your connection.'; return; }
       const saved = await res.json();
+      const current = activeNote && activeNote.id === id ? activeNote : note;
+      const readable = { ...saved, title: titleText, content: isRegular ? contentText : current.content, todo_items: current.todo_items, _lock: note._lock, _needsSeal: false };
       if (activeNote && activeNote.id === id) {
-        Object.assign(activeNote, { title: saved.title, content: saved.content, is_global: saved.is_global, is_bookmarked: saved.is_bookmarked, updated_at: saved.updated_at });
+        Object.assign(activeNote, { title: titleText, content: readable.content, is_global: saved.is_global, is_bookmarked: saved.is_bookmarked, updated_at: saved.updated_at, _needsSeal: false });
         if (seq === editSeq) status.textContent = 'Saved ✓';   // not if more typing happened while this was saving
       }
-      applySavedNoteToList(saved, refreshList);
+      applySavedNoteToList(readable, refreshList);
     }
 
-    async function handleEncryptionAction() {
-      if (!activeNote || activeNote.note_type !== 'regular') return;
-      if (!activeNote.is_encrypted) {
-        const pass = prompt('Enter passphrase to encrypt note:');
-        if (!pass) return;
-        const encData = await encryptClientSide(document.getElementById('note-content').value, pass);
-        await fetch(`/api/notes/${activeNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: encData.ciphertext, is_encrypted: true, encryption_iv: encData.iv, encryption_salt: encData.salt }) });
-        delete decryptedPlaintextCache[activeNote.id];
-        openNote(activeNote.id);
-      } else {
-        const pass = prompt('Enter passphrase to decrypt note:');
-        if (!pass) return;
-        try {
-          decryptedPlaintextCache[activeNote.id] = await decryptClientSide(activeNote.content, activeNote.encryption_iv, activeNote.encryption_salt, pass);
-          openNote(activeNote.id);
-        } catch { alert('Incorrect passphrase.'); }
-      }
+    // Notes locked with their own passphrase by the old version: open once with that passphrase, then they join the rest.
+    async function unlockLegacyNote() {
+      const n = activeNote;
+      if (!n || n._lock !== 'legacy') return;
+      const pass = prompt('Enter the passphrase this note was locked with:');
+      if (!pass) return;
+      try {
+        const km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+        const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64ToBytes(n.encryption_salt), iterations: 100000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+        const text = dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(n.encryption_iv) }, key, b64ToBytes(n.content)));
+        const res = await fetch(`/api/notes/${n.id}?touch=false`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: await seal(n.title), content: await seal(text), is_encrypted: false, encryption_iv: null, encryption_salt: null })
+        });
+        if (!res.ok) { alert('Could not save the unlocked note. Please try again.'); return; }
+        const opened = await hydrate(await res.json());
+        showNote(opened); applySavedNoteToList(opened, false);
+      } catch { alert('That passphrase did not work.'); }
     }
 
     function renderTodoItems() {
       const items = activeNote.todo_items || [];
-      document.getElementById('todo-count-badge').textContent = `${items.length} / ${activeNote.max_items_rule}`;
-      document.getElementById('todo-items-list').innerHTML = items.length ? items.map((t, i) => `
+      $('todo-count-badge').textContent = `${items.length} / ${activeNote.max_items_rule}`;
+      $('todo-items-list').innerHTML = items.length ? items.map((t, i) => `
         <li onclick="completeTodo(${i})" class="flex items-center justify-between px-3.5 py-2.5 bg-stone-50 hover:bg-emerald-50 border border-stone-200 rounded-lg cursor-pointer transition">
           <span class="text-sm text-stone-800">${esc(t)}</span>
           <span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>
@@ -489,17 +854,27 @@
 
     async function addTodoItem(e) {
       e.preventDefault();
-      const input = document.getElementById('new-todo-input');
+      const input = $('new-todo-input');
       const val = input.value.trim();
-      if (!val) return;
-      const res = await fetch(`/api/notes/${activeNote.id}/todos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: val }) });
-      if (res.ok) { activeNote = await res.json(); input.value = ''; renderTodoItems(); applySavedNoteToList(activeNote, false); }
-      else { alert('Max limit reached (10 items)!'); }
+      if (!val || !activeNote) return;
+      const id = activeNote.id;
+      const res = await postJson(`/api/notes/${id}/todos`, { text: await seal(val) });
+      if (res.ok) {
+        const n = await hydrate(await res.json());
+        if (!activeNote || activeNote.id !== id) { applySavedNoteToList(n, false); return; }
+        activeNote = n; input.value = ''; renderTodoItems(); applySavedNoteToList(n, false);
+      } else { alert('Max limit reached (10 items)!'); }
     }
 
     async function completeTodo(idx) {
-      const res = await fetch(`/api/notes/${activeNote.id}/todos/${idx}`, { method: 'DELETE' });
-      if (res.ok) { activeNote = await res.json(); renderTodoItems(); applySavedNoteToList(activeNote, false); }
+      if (!activeNote) return;
+      const id = activeNote.id;
+      const res = await fetch(`/api/notes/${id}/todos/${idx}`, { method: 'DELETE' });
+      if (res.ok) {
+        const n = await hydrate(await res.json());
+        if (!activeNote || activeNote.id !== id) { applySavedNoteToList(n, false); return; }
+        activeNote = n; renderTodoItems(); applySavedNoteToList(n, false);
+      }
     }
 
     async function deleteActiveNote() {
@@ -507,10 +882,11 @@
       const id = activeNote.id;
       clearTimeout(saveTimer);
       activeNote = null;
-      document.getElementById('editor-container').classList.add('hidden');
-      document.getElementById('empty-state').classList.remove('hidden');
+      $('editor-container').classList.add('hidden');
+      $('empty-state').classList.remove('hidden');
+      $('note-toolbar').classList.add('hidden'); $('note-toolbar').classList.remove('flex');
       notes = notes.filter(n => n.id !== id);
-      renderNotesList();
+      renderNotesList(); applyCurrentWallpaper();
       const res = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
       if (!res.ok) loadNotes();   // server refused: bring it back
     }

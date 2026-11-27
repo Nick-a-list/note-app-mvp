@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import List, Optional
 from urllib.parse import parse_qs, urlencode
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import desc, func, inspect, or_
+from sqlalchemy import desc, func, inspect, or_, text
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -50,9 +51,33 @@ def migrate_legacy_schema(bind) -> None:
     models.Folder.__table__.drop(bind, checkfirst=True)
 
 
+def _run_ddl(bind, statement: str) -> None:
+    """Run one schema change. If another server instance already made it a moment ago, that is fine."""
+    try:
+        with bind.begin() as conn:
+            conn.execute(text(statement))
+    except Exception:
+        logger.exception("Schema change skipped (probably already applied): %s", statement)
+
+
+def upgrade_columns(bind) -> None:
+    """Additive upgrades for databases created by an earlier version. Never deletes or rewrites data."""
+    insp = inspect(bind)
+    if not insp.has_table("notes"):
+        return
+    columns = {c["name"]: c for c in insp.get_columns("notes")}
+    if "wallpaper" not in columns:
+        _run_ddl(bind, "ALTER TABLE notes ADD COLUMN wallpaper VARCHAR(64)")
+    # Titles are now stored encrypted, which makes them longer than the old 200-character limit (Postgres enforces it).
+    title_length = getattr(columns["title"]["type"], "length", None)
+    if bind.dialect.name == "postgresql" and title_length is not None:
+        _run_ddl(bind, "ALTER TABLE notes ALTER COLUMN title TYPE TEXT")
+
+
 def init_schema(bind) -> None:
     migrate_legacy_schema(bind)
     models.Base.metadata.create_all(bind=bind)
+    upgrade_columns(bind)
 
 
 def init_db_safe():
@@ -190,6 +215,23 @@ def logout(response: Response):
     return None
 
 
+@app.post("/api/auth/upgrade", status_code=status.HTTP_204_NO_CONTENT)
+def upgrade_login(
+    body: schemas.UpgradeRequest,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Accounts made before notes were encrypted automatically log in with the plain password.
+    The browser now logs in with a secret derived from the password (so the server never sees the
+    password that protects the notes). This swaps an old account over, once, after proving the old password."""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user or not auth.verify_password(body.old_password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect password.")
+    user.password_hash = auth.hash_password(body.new_password)
+    db.commit()
+    return None
+
+
 @app.get("/api/auth/me", response_model=schemas.UserResponse)
 def me(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
@@ -241,6 +283,134 @@ def admin_stats(_: None = Depends(auth.require_admin), db: Session = Depends(get
     }
 
 
+# ==================== WALLPAPERS ====================
+
+VIEW_KEYS = ("all", "quick", "bookmarks", "todos", "most_used")
+MAX_WALLPAPERS_PER_USER = 12
+MAX_WALLPAPER_BYTES = 1_500_000
+
+
+def _require_own_wallpaper(db: Session, value: Optional[str], user_id: int) -> None:
+    """A custom wallpaper can only be used by the person who uploaded it."""
+    if value and value.startswith("custom:"):
+        found = (
+            db.query(models.Wallpaper.id)
+            .filter(models.Wallpaper.id == int(value[7:]), models.Wallpaper.user_id == user_id)
+            .first()
+        )
+        if not found:
+            raise HTTPException(status_code=404, detail="Wallpaper not found.")
+
+
+@app.get("/api/wallpapers", response_model=List[schemas.WallpaperResponse])
+def list_wallpapers(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(get_db)):
+    rows = (  # the image bytes are deliberately not loaded for a list
+        db.query(models.Wallpaper.id, models.Wallpaper.name, models.Wallpaper.created_at)
+        .filter(models.Wallpaper.user_id == user_id)
+        .order_by(models.Wallpaper.id.asc())
+        .all()
+    )
+    return [schemas.WallpaperResponse(id=r.id, name=r.name, created_at=r.created_at) for r in rows]
+
+
+@app.post("/api/wallpapers", response_model=schemas.WallpaperResponse, status_code=status.HTTP_201_CREATED)
+def upload_wallpaper(
+    data: bytes = Body(..., media_type="image/jpeg"),
+    name: str = Query("My wallpaper", max_length=60),
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    if not data:
+        raise HTTPException(status_code=400, detail="No image received.")
+    if len(data) > MAX_WALLPAPER_BYTES:
+        raise HTTPException(status_code=413, detail="That image is too large even after shrinking. Try a smaller one.")
+    if not data.startswith(b"\xff\xd8\xff"):  # the browser always converts to JPEG before uploading
+        raise HTTPException(status_code=415, detail="Please upload a JPEG image.")
+    count = db.query(func.count(models.Wallpaper.id)).filter(models.Wallpaper.user_id == user_id).scalar() or 0
+    if count >= MAX_WALLPAPERS_PER_USER:
+        raise HTTPException(status_code=409, detail=f"You can keep up to {MAX_WALLPAPERS_PER_USER} wallpapers. Delete one first.")
+    clean_name = "".join(ch for ch in name if ch.isprintable()).strip()[:60] or "My wallpaper"
+    wallpaper = models.Wallpaper(user_id=user_id, name=clean_name, data=data)
+    db.add(wallpaper)
+    db.commit()
+    db.refresh(wallpaper)
+    return schemas.WallpaperResponse(id=wallpaper.id, name=wallpaper.name, created_at=wallpaper.created_at)
+
+
+@app.get("/api/wallpapers/{wallpaper_id}")
+def get_wallpaper_image(
+    wallpaper_id: int,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    wallpaper = (
+        db.query(models.Wallpaper)
+        .filter(models.Wallpaper.id == wallpaper_id, models.Wallpaper.user_id == user_id)
+        .first()
+    )
+    if not wallpaper:
+        raise HTTPException(status_code=404, detail="Wallpaper not found.")
+    return Response(
+        content=bytes(wallpaper.data),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.delete("/api/wallpapers/{wallpaper_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_wallpaper(
+    wallpaper_id: int,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    wallpaper = (
+        db.query(models.Wallpaper)
+        .filter(models.Wallpaper.id == wallpaper_id, models.Wallpaper.user_id == user_id)
+        .first()
+    )
+    if not wallpaper:
+        raise HTTPException(status_code=404, detail="Wallpaper not found.")
+    ref = f"custom:{wallpaper_id}"
+    # Anything using it falls back to the default instead of pointing at an image that no longer exists.
+    db.query(models.Folder).filter(models.Folder.user_id == user_id, models.Folder.wallpaper == ref).update(
+        {"wallpaper": "default-paper"}, synchronize_session=False
+    )
+    db.query(models.Note).filter(models.Note.user_id == user_id, models.Note.wallpaper == ref).update(
+        {"wallpaper": None, "updated_at": models.Note.updated_at}, synchronize_session=False  # keep the note's place in the list
+    )
+    db.query(models.ViewWallpaper).filter(
+        models.ViewWallpaper.user_id == user_id, models.ViewWallpaper.wallpaper == ref
+    ).delete(synchronize_session=False)
+    db.delete(wallpaper)
+    db.commit()
+    return None
+
+
+@app.get("/api/view-wallpapers")
+def list_view_wallpapers(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(get_db)):
+    rows = db.query(models.ViewWallpaper).filter(models.ViewWallpaper.user_id == user_id).all()
+    return {r.view_key: r.wallpaper for r in rows}
+
+
+@app.put("/api/view-wallpapers/{view_key}")
+def set_view_wallpaper(
+    view_key: str,
+    body: schemas.ViewWallpaperSet,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    if view_key not in VIEW_KEYS:
+        raise HTTPException(status_code=404, detail="Unknown view.")
+    _require_own_wallpaper(db, body.wallpaper, user_id)
+    row = db.get(models.ViewWallpaper, (user_id, view_key))
+    if row:
+        row.wallpaper = body.wallpaper
+    else:
+        db.add(models.ViewWallpaper(user_id=user_id, view_key=view_key, wallpaper=body.wallpaper))
+    db.commit()
+    return {"view_key": view_key, "wallpaper": body.wallpaper}
+
+
 # ==================== FOLDER ENDPOINTS ====================
 
 def _get_owned_folder(db: Session, folder_id: int, user_id: int) -> models.Folder:
@@ -288,6 +458,7 @@ def create_folder(
     )
     if existing:
         raise HTTPException(status_code=400, detail="A folder with this name already exists.")
+    _require_own_wallpaper(db, folder_in.wallpaper, user_id)
     folder = models.Folder(user_id=user_id, **folder_in.model_dump())
     db.add(folder)
     db.commit()
@@ -305,6 +476,7 @@ def update_folder(
     folder = _get_owned_folder(db, folder_id, user_id)
 
     update_data = folder_in.model_dump(exclude_unset=True)
+    _require_own_wallpaper(db, update_data.get("wallpaper"), user_id)
     for key, value in update_data.items():
         setattr(folder, key, value)
 
@@ -416,6 +588,7 @@ def create_note(
     if not folder:
         raise HTTPException(status_code=404, detail="Target folder does not exist.")
 
+    _require_own_wallpaper(db, note_in.wallpaper, user_id)
     note = models.Note(user_id=user_id, **note_in.model_dump())
     db.add(note)
     db.commit()
@@ -427,12 +600,14 @@ def create_note(
 def update_note(
     note_id: int,
     note_in: schemas.NoteUpdate,
+    touch: bool = Query(True, description="False = do not count this as an edit (keeps the note's place in the list)"),
     user_id: int = Depends(auth.get_current_user_id),
     db: Session = Depends(get_db),
 ):
     note = _get_owned_note(db, note_id, user_id)
 
     update_data = note_in.model_dump(exclude_unset=True)
+    _require_own_wallpaper(db, update_data.get("wallpaper"), user_id)
 
     # Moving a note into another folder is only allowed if that folder is also yours.
     if update_data.get("folder_id") is not None:
@@ -450,6 +625,9 @@ def update_note(
 
     for key, value in update_data.items():
         setattr(note, key, value)
+    if not touch:
+        # Naming the column in the UPDATE stops it from being set to "now" automatically.
+        flag_modified(note, "updated_at")
 
     db.commit()
     db.refresh(note)

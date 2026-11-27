@@ -277,3 +277,172 @@ def test_legacy_schema_is_upgraded_in_place():
     init_schema(legacy)
     with legacy.begin() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM folders")).scalar() == 1
+
+
+# ---------- Account login upgrade (old plain-password accounts -> browser-derived secret) ----------
+
+def test_old_account_can_be_upgraded_once_with_the_old_password(client):
+    secret = "a" * 64  # what the browser sends now: a value derived from the password
+    assert client.post("/api/auth/upgrade", json={"old_password": "wrong-password", "new_password": secret}).status_code == 401
+    assert client.post("/api/auth/upgrade", json={"old_password": "password123", "new_password": secret}).status_code == 204
+
+    fresh = TestClient(app)
+    assert fresh.post("/api/auth/login", json={"username": "alice", "password": "password123"}).status_code == 401  # old way is closed
+    assert fresh.post("/api/auth/login", json={"username": "alice", "password": secret}).status_code == 200
+
+
+def test_upgrade_requires_login():
+    assert TestClient(app).post("/api/auth/upgrade", json={"old_password": "x", "new_password": "b" * 64}).status_code == 401
+
+
+# ---------- Encrypted values are longer than plain text ----------
+
+def test_long_encrypted_titles_and_todo_items_are_accepted(client):
+    folder_id = client.get("/api/folders").json()[0]["id"]
+    sealed_title = "e1." + "A" * 16 + "." + "B" * 1500
+    note = client.post("/api/notes", json={"folder_id": folder_id, "title": sealed_title, "is_encrypted": True}).json()
+    assert note["title"] == sealed_title
+
+    todo = client.post("/api/notes", json={"folder_id": folder_id, "note_type": "todo"}).json()
+    sealed_item = "e1." + "A" * 16 + "." + "C" * 1500
+    res = client.post(f"/api/notes/{todo['id']}/todos", json={"text": sealed_item})
+    assert res.status_code == 200 and res.json()["todo_items"] == [sealed_item]
+
+
+# ---------- Wallpapers ----------
+
+FAKE_JPEG = b"\xff\xd8\xff\xe0" + b"jpegdata" * 50
+
+
+def upload(c, data=FAKE_JPEG, name="Space"):
+    return c.post(f"/api/wallpapers?name={name}", content=data, headers={"Content-Type": "image/jpeg"})
+
+
+def test_upload_list_and_fetch_wallpaper(client):
+    res = upload(client)
+    assert res.status_code == 201
+    wid = res.json()["id"]
+    assert res.json()["name"] == "Space"
+
+    listing = client.get("/api/wallpapers").json()
+    assert [w["id"] for w in listing] == [wid]
+    assert "data" not in listing[0]  # a list never carries the image bytes
+
+    img = client.get(f"/api/wallpapers/{wid}")
+    assert img.status_code == 200
+    assert img.content == FAKE_JPEG
+    assert img.headers["content-type"] == "image/jpeg"
+    assert "private" in img.headers["cache-control"]
+
+
+def test_wallpaper_upload_rules(client):
+    assert upload(client, data=b"").status_code in (400, 422)
+    assert upload(client, data=b"GIF89a-not-a-jpeg").status_code == 415
+    assert upload(client, data=b"\xff\xd8\xff" + b"0" * 1_600_000).status_code == 413
+    for i in range(12):
+        assert upload(client, name=f"w{i}").status_code == 201
+    assert upload(client, name="one too many").status_code == 409
+
+
+def test_wallpapers_are_private_to_their_owner(client):
+    wid = upload(client).json()["id"]
+    bob = make_user("bobby")
+    assert bob.get("/api/wallpapers").json() == []
+    assert bob.get(f"/api/wallpapers/{wid}").status_code == 404
+    assert bob.delete(f"/api/wallpapers/{wid}").status_code == 404
+    assert TestClient(app).get(f"/api/wallpapers/{wid}").status_code == 401
+    assert TestClient(app).post("/api/wallpapers", content=FAKE_JPEG, headers={"Content-Type": "image/jpeg"}).status_code == 401
+
+    # and nobody can point their own folders, notes or views at somebody else's image
+    folder = bob.get("/api/folders").json()[0]["id"]
+    assert bob.patch(f"/api/folders/{folder}", json={"wallpaper": f"custom:{wid}"}).status_code == 404
+    note = bob.post("/api/notes", json={"folder_id": folder}).json()
+    assert bob.put(f"/api/notes/{note['id']}", json={"wallpaper": f"custom:{wid}"}).status_code == 404
+    assert bob.post("/api/notes", json={"folder_id": folder, "wallpaper": f"custom:{wid}"}).status_code == 404
+    assert bob.put("/api/view-wallpapers/all", json={"wallpaper": f"custom:{wid}"}).status_code == 404
+
+
+def test_folder_wallpaper_and_note_override_and_reset_to_default(client):
+    wid = upload(client).json()["id"]
+    folder = client.get("/api/folders").json()[0]["id"]
+    assert client.patch(f"/api/folders/{folder}", json={"wallpaper": f"custom:{wid}"}).json()["wallpaper"] == f"custom:{wid}"
+    assert client.patch(f"/api/folders/{folder}", json={"wallpaper": "night-sky"}).json()["wallpaper"] == "night-sky"
+    assert client.patch(f"/api/folders/{folder}", json={"wallpaper": "../../etc/passwd"}).status_code == 422
+    assert client.patch(f"/api/folders/{folder}", json={"wallpaper": "custom:abc"}).status_code == 422
+
+    note = client.post("/api/notes", json={"folder_id": folder}).json()
+    assert note["wallpaper"] is None                                   # starts on "default": follows the folder
+    set_ = client.put(f"/api/notes/{note['id']}", json={"wallpaper": "warm-grid"}).json()
+    assert set_["wallpaper"] == "warm-grid"
+    assert client.put(f"/api/notes/{note['id']}", json={"title": "edited"}).json()["wallpaper"] == "warm-grid"  # other edits keep it
+    back = client.put(f"/api/notes/{note['id']}", json={"wallpaper": None}).json()
+    assert back["wallpaper"] is None                                   # switching to default clears it
+    assert client.put(f"/api/notes/{note['id']}", json={"wallpaper": "nope"}).status_code == 422
+
+
+def test_view_wallpapers(client):
+    assert client.get("/api/view-wallpapers").json() == {}
+    assert client.put("/api/view-wallpapers/all", json={"wallpaper": "night-sky"}).json() == {"view_key": "all", "wallpaper": "night-sky"}
+    assert client.put("/api/view-wallpapers/all", json={"wallpaper": "warm-grid"}).status_code == 200  # replaces, no duplicate
+    assert client.get("/api/view-wallpapers").json() == {"all": "warm-grid"}
+    assert client.put("/api/view-wallpapers/nonsense", json={"wallpaper": "warm-grid"}).status_code == 404
+    assert client.put("/api/view-wallpapers/all", json={"wallpaper": "bad value"}).status_code == 422
+    bob = make_user("bobby")
+    assert bob.get("/api/view-wallpapers").json() == {}  # per person
+    assert TestClient(app).get("/api/view-wallpapers").status_code == 401
+
+
+def test_deleting_a_wallpaper_resets_everything_that_used_it(client):
+    wid = upload(client).json()["id"]
+    ref = f"custom:{wid}"
+    folder = client.get("/api/folders").json()[0]["id"]
+    client.patch(f"/api/folders/{folder}", json={"wallpaper": ref})
+    note = client.post("/api/notes", json={"folder_id": folder, "wallpaper": ref}).json()
+    other = client.post("/api/notes", json={"folder_id": folder, "wallpaper": "night-sky"}).json()
+    client.put("/api/view-wallpapers/todos", json={"wallpaper": ref})
+    before = client.get(f"/api/notes/{note['id']}").json()["updated_at"]
+
+    assert client.delete(f"/api/wallpapers/{wid}").status_code == 204
+    assert client.get(f"/api/wallpapers/{wid}").status_code == 404
+    assert client.get("/api/wallpapers").json() == []
+    assert client.get("/api/folders").json()[0]["wallpaper"] == "default-paper"
+    assert client.get("/api/view-wallpapers").json() == {}
+    assert client.get(f"/api/notes/{note['id']}").json()["wallpaper"] is None
+    assert client.get(f"/api/notes/{other['id']}").json()["wallpaper"] == "night-sky"  # unrelated ones untouched
+
+
+# ---------- Upgrading a database made by the previous version ----------
+
+def test_existing_notes_table_gets_the_wallpaper_column_without_losing_data():
+    old = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with old.begin() as conn:
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(30) UNIQUE, password_hash VARCHAR(255), created_at DATETIME, last_seen_at DATETIME)"))
+        conn.execute(text("CREATE TABLE folders (id INTEGER PRIMARY KEY, user_id INTEGER, name VARCHAR(100), folder_type VARCHAR(30), wallpaper VARCHAR(255), created_at DATETIME)"))
+        conn.execute(text("CREATE TABLE notes (id INTEGER PRIMARY KEY, user_id INTEGER, folder_id INTEGER, title VARCHAR(200), content TEXT, note_type VARCHAR(30), todo_items JSON, max_items_rule INTEGER, is_encrypted BOOLEAN, encryption_iv VARCHAR(128), encryption_salt VARCHAR(128), is_bookmarked BOOLEAN, bookmark_color VARCHAR(30), is_global BOOLEAN, view_count INTEGER, created_at DATETIME, updated_at DATETIME)"))
+        conn.execute(text("INSERT INTO notes (id, user_id, folder_id, title, content) VALUES (7, 1, 1, 'Keep me', 'precious')"))
+
+    init_schema(old)
+
+    insp = inspect(old)
+    assert "wallpaper" in {c["name"] for c in insp.get_columns("notes")}
+    assert insp.has_table("wallpapers") and insp.has_table("view_wallpapers")
+    with old.begin() as conn:
+        assert conn.execute(text("SELECT title, content, wallpaper FROM notes WHERE id = 7")).one() == ("Keep me", "precious", None)
+    init_schema(old)  # safe to run again
+
+
+# ---------- Changes that should not count as an edit ----------
+
+def test_touch_false_keeps_the_notes_place_in_the_list(client):
+    folder = client.get("/api/folders").json()[0]["id"]
+    a = client.post("/api/notes", json={"folder_id": folder, "title": "first"}).json()
+    b = client.post("/api/notes", json={"folder_id": folder, "title": "second"}).json()
+    assert [n["id"] for n in client.get("/api/notes").json()][:2] == [b["id"], a["id"]]
+
+    quiet = client.put(f"/api/notes/{a['id']}?touch=false", json={"wallpaper": "night-sky", "title": "first (sealed)"})
+    assert quiet.status_code == 200
+    assert quiet.json()["updated_at"] == a["updated_at"]                       # timestamp untouched
+    assert [n["id"] for n in client.get("/api/notes").json()][:2] == [b["id"], a["id"]]   # still second in the list
+
+    client.put(f"/api/notes/{a['id']}", json={"title": "really edited"})       # a normal edit still moves it up
+    assert client.get("/api/notes").json()[0]["id"] == a["id"]
