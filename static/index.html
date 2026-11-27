@@ -89,7 +89,7 @@
           <button onclick="createNewNote('todo')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded shadow-sm">+ Todo</button>
         </div>
       </div>
-      <input id="search-input" type="text" placeholder="Search title or notes..." oninput="loadNotes()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
+      <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
     </div>
     <div id="notes-list" class="flex-1 overflow-y-auto divide-y divide-stone-100"></div>
   </section>
@@ -223,8 +223,8 @@
       document.getElementById('current-user').textContent = user.username;
       document.getElementById('auth-password').value = '';
       document.getElementById('auth-overlay').classList.add('hidden');
-      await loadFolders();
-      selectSmartFolder('all');
+      selectSmartFolder('all');   // starts loading the notes right away
+      await loadFolders();        // loads the folders at the same time and draws the sidebar
     }
 
     async function logout() {
@@ -233,6 +233,7 @@
     }
 
     let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, decryptedPlaintextCache = {}, saveTimer = null;
+    let loadSeq = 0, editSeq = 0, searchTimer = null;
     const enc = new TextEncoder(), dec = new TextDecoder();
 
     function bufToBase64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
@@ -269,6 +270,11 @@
       const res = await fetch('/api/folders');
       if (!res.ok) return;
       folders = await res.json();
+      renderFolders();
+    }
+
+    // Draws the sidebar from the folders we already have (no network request).
+    function renderFolders() {
       document.getElementById('folders-list').innerHTML = folders.map(f => `
         <li>
           <button onclick="selectFolder(${f.id})" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center justify-between ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
@@ -283,20 +289,20 @@
       const name = prompt('Folder name:');
       if (!name || !name.trim()) return;
       const res = await fetch('/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }) });
-      if (res.ok) { const f = await res.json(); await loadFolders(); selectFolder(f.id); }
+      if (res.ok) { const f = await res.json(); folders.push(f); selectFolder(f.id); }
     }
 
     function selectFolder(id) {
       currentFolderId = id; currentSmartFolder = null;
       document.getElementById('current-view-title').textContent = (folders.find(f => f.id === id) || {}).name || 'Folder';
-      loadFolders(); loadNotes();
+      renderFolders(); loadNotes();
     }
 
     function selectSmartFolder(key) {
       currentSmartFolder = key; currentFolderId = null;
       const titles = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used' };
       document.getElementById('current-view-title').textContent = titles[key] || 'Notes';
-      loadFolders(); loadNotes();
+      renderFolders(); loadNotes();
     }
 
     function applyCurrentWallpaper() {
@@ -311,11 +317,35 @@
     async function changeFolderWallpaper() {
       const fid = currentFolderId || (activeNote ? activeNote.folder_id : (folders[0] && folders[0].id));
       if (!fid) return;
-      await fetch(`/api/folders/${fid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: document.getElementById('wallpaper-select').value }) });
-      await loadFolders();
+      const wp = document.getElementById('wallpaper-select').value;
+      const f = folders.find(x => x.id === fid);
+      if (f) { f.wallpaper = wp; applyCurrentWallpaper(); }   // show it immediately, then save
+      const res = await fetch(`/api/folders/${fid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wallpaper: wp }) });
+      if (!res.ok) await loadFolders();                        // server refused: go back to what it has
+    }
+
+    function debouncedSearch() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadNotes, 250);
+    }
+
+    // Same ordering the server uses: global first, then bookmarked, then most recently updated.
+    function compareNotes(a, b) {
+      return (b.is_global - a.is_global) || (b.is_bookmarked - a.is_bookmarked) || (Date.parse(b.updated_at) - Date.parse(a.updated_at));
+    }
+
+    // After a save, swap the saved note into the list we already have instead of re-downloading everything.
+    function applySavedNoteToList(saved, forceReload) {
+      const searching = document.getElementById('search-input').value.trim() !== '';
+      const i = notes.findIndex(n => n.id === saved.id);
+      if (forceReload || searching || i === -1 || currentSmartFolder === 'most_used') { loadNotes(); return; }
+      notes[i] = saved;
+      notes.sort(compareNotes);
+      renderNotesList();
     }
 
     async function loadNotes() {
+      const mySeq = ++loadSeq;
       const p = new URLSearchParams();
       if (currentFolderId) p.set('folder_id', currentFolderId);
       if (currentSmartFolder) p.set('smart_folder', currentSmartFolder);
@@ -323,7 +353,9 @@
       if (s) p.set('search', s);
       const res = await fetch(`/api/notes?${p.toString()}`);
       if (!res.ok) return;
-      notes = await res.json();
+      const list = await res.json();
+      if (mySeq !== loadSeq) return;   // a newer request has started; don't let this older answer overwrite it
+      notes = list;
       renderNotesList();
     }
 
@@ -347,13 +379,28 @@
       const fid = currentFolderId || (folders[0] && folders[0].id);
       if (!fid) return;
       const res = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder_id: fid, title: type === 'todo' ? 'New Todo List' : 'Untitled Note', note_type: type, todo_items: [], max_items_rule: 10 }) });
-      if (res.ok) { const n = await res.json(); await loadNotes(); openNote(n.id); }
+      if (res.ok) { const n = await res.json(); showNote(n); loadNotes(); }
     }
 
     async function openNote(id) {
-      const res = await fetch(`/api/notes/${id}`);
+      const cached = notes.find(n => n.id === id);
+      if (!cached) {
+        const res = await fetch(`/api/notes/${id}`);
+        if (res.ok) showNote(await res.json());
+        return;
+      }
+      showNote({ ...cached });                       // instant: the list already holds the whole note
+      const seqAtOpen = editSeq;
+      const res = await fetch(`/api/notes/${id}`);   // counts the view and fetches the latest copy
       if (!res.ok) return;
-      activeNote = await res.json();
+      const fresh = await res.json();
+      const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_encrypted, n.is_global, n.is_bookmarked]);
+      // Only swap in the server's copy if it differs and nothing has been typed or saved in the meantime.
+      if (activeNote && activeNote.id === id && editSeq === seqAtOpen && sig(fresh) !== sig(activeNote)) showNote(fresh);
+    }
+
+    function showNote(note) {
+      activeNote = note;
       applyCurrentWallpaper();
 
       document.getElementById('empty-state').classList.add('hidden');
@@ -383,12 +430,14 @@
     function debouncedSave() {
       document.getElementById('save-status').textContent = 'Saving...';
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(saveActiveNote, 400);
+      editSeq++;
+      saveTimer = setTimeout(() => saveActiveNote(false), 400);
     }
 
-    async function saveActiveNote() {
+    async function saveActiveNote(refreshList = true) {
       if (!activeNote) return;
-      await fetch(`/api/notes/${activeNote.id}`, {
+      const id = activeNote.id, seq = ++editSeq;
+      const res = await fetch(`/api/notes/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -398,8 +447,14 @@
           content: activeNote.note_type === 'regular' && !activeNote.is_encrypted ? document.getElementById('note-content').value : activeNote.content
         })
       });
-      document.getElementById('save-status').textContent = 'Saved ✓';
-      loadNotes();
+      const status = document.getElementById('save-status');
+      if (!res.ok) { if (activeNote && activeNote.id === id) status.textContent = 'Save failed. Check your connection.'; return; }
+      const saved = await res.json();
+      if (activeNote && activeNote.id === id) {
+        Object.assign(activeNote, { title: saved.title, content: saved.content, is_global: saved.is_global, is_bookmarked: saved.is_bookmarked, updated_at: saved.updated_at });
+        if (seq === editSeq) status.textContent = 'Saved ✓';   // not if more typing happened while this was saving
+      }
+      applySavedNoteToList(saved, refreshList);
     }
 
     async function handleEncryptionAction() {
@@ -438,22 +493,26 @@
       const val = input.value.trim();
       if (!val) return;
       const res = await fetch(`/api/notes/${activeNote.id}/todos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: val }) });
-      if (res.ok) { activeNote = await res.json(); input.value = ''; renderTodoItems(); loadNotes(); }
+      if (res.ok) { activeNote = await res.json(); input.value = ''; renderTodoItems(); applySavedNoteToList(activeNote, false); }
       else { alert('Max limit reached (10 items)!'); }
     }
 
     async function completeTodo(idx) {
       const res = await fetch(`/api/notes/${activeNote.id}/todos/${idx}`, { method: 'DELETE' });
-      if (res.ok) { activeNote = await res.json(); renderTodoItems(); loadNotes(); }
+      if (res.ok) { activeNote = await res.json(); renderTodoItems(); applySavedNoteToList(activeNote, false); }
     }
 
     async function deleteActiveNote() {
       if (!activeNote || !confirm('Delete note?')) return;
-      await fetch(`/api/notes/${activeNote.id}`, { method: 'DELETE' });
+      const id = activeNote.id;
+      clearTimeout(saveTimer);
       activeNote = null;
       document.getElementById('editor-container').classList.add('hidden');
       document.getElementById('empty-state').classList.remove('hidden');
-      loadNotes();
+      notes = notes.filter(n => n.id !== id);
+      renderNotesList();
+      const res = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+      if (!res.ok) loadNotes();   // server refused: bring it back
     }
 
     initApp();
