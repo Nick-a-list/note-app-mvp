@@ -54,6 +54,7 @@ class FolderUpdate(BaseModel):
 class FolderResponse(FolderBase):
     id: int
     position: int = 0
+    note_count: int = 0  # live notes whose home is this folder (only filled in by the folder list)
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -111,10 +112,18 @@ class TodoItemAdd(BaseModel):
 class NoteResponse(NoteBase):
     id: int
     view_count: int
+    deleted_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class NoteBulk(BaseModel):
+    """One action applied to several notes at once (also used for a single note)."""
+    ids: List[int] = Field(..., min_length=1, max_length=1000)
+    action: str = Field(..., pattern="^(move|bookmark|unbookmark|global|unglobal|delete|recover|purge)$")
+    folder_id: Optional[int] = None  # only for "move"
 
 
 # --- Wallpaper Schemas ---

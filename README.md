@@ -9,12 +9,16 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 ## Features
 
 - **Accounts:** sign up and log in with a username and password, so every person's notes are private to them and follow them across browsers and devices
-- **Folders with types:** regular, todo, and quick-notes folders, plus smart views (All Notes, Quick Notes, Bookmarked, All Todo Lists, Top 20 Most Used)
+- **Folders with types:** regular, todo, and quick-notes folders, plus smart views (All Notes, Quick Notes, Bookmarked, All Todo Lists, Top 20 Most Used, Recently Deleted)
 - **Reorderable folders:** drag folders up or down in the sidebar to put them in the order you like. The order is saved to your account (mouse and trackpad; touch screens are not supported yet)
 - **Wallpapers:** pick a wallpaper for a whole folder (or a built-in view like All Notes) and every note and todo list in it uses it. Give any single note its own wallpaper, or set it back to **Default** to follow whichever folder it is viewed in. Choose from the built-in presets or upload your own image (shrunk automatically; up to 12 per account)
 - **Todo lists with rules:** a configurable item cap (default 10), and tap an item to make it disappear
 - **Bookmarks:** color-coded bookmarks that pin notes to the top, with filtering by color
 - **Global notes:** mark a note as global so it appears in every folder
+- **Note actions:** the ⋯ menu (top right) moves, bookmarks or globals the open note; click the already-selected note (or its arrow) for the same actions in a menu that opens under it. Bookmark and Global show as small labels above the title; click one to remove it
+- **Select several notes:** ⋯ → Select Notes, tick the notes, then Move, Bookmark, Global or Delete them all at once
+- **Recently Deleted:** deleting a note is instant and moves it to Recently Deleted, where it stays for 30 days. Read-only there; Recover puts it back in its folder (and All Notes), Delete Permanently asks first. Recover All / Delete All work when nothing is ticked
+- **Delete a folder:** hover a folder and click the trash icon; its notes go to Recently Deleted. The Quick Notes folder and your last folder can't be deleted
 - **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
 - **Automatic end-to-end encryption:** note titles, text, and todo items are encrypted in the browser before they are saved. There is nothing to switch on, see [How encryption works](#how-encryption-works)
 
@@ -89,15 +93,16 @@ Tests use an in-memory SQLite database, so they don't touch any real data.
 | GET | `/api/admin/stats` | Owner-only usage totals (needs the `X-Admin-Token` header) |
 | GET, POST | `/api/folders` | List or create folders |
 | PUT | `/api/folders/order` | Save the sidebar order of your folders (send every folder id, in order) |
-| PATCH, DELETE | `/api/folders/{id}` | Update or delete a folder |
-| GET, POST | `/api/notes` | List (with filters and search) or create notes |
-| GET, PUT, DELETE | `/api/notes/{id}` | Read, update, or delete a note (`PUT ...?touch=false` saves without counting as an edit) |
+| PATCH, DELETE | `/api/folders/{id}` | Update or delete a folder (its notes move to Recently Deleted; Quick Notes and the last folder can't be deleted) |
+| GET, POST | `/api/notes` | List (with filters and search; `smart_folder=deleted` lists Recently Deleted) or create notes |
+| GET, PUT, DELETE | `/api/notes/{id}` | Read, update, or delete a note (`PUT ...?touch=false` saves without counting as an edit). `DELETE` moves the note to Recently Deleted; `DELETE ...?permanent=true` removes a note that is already there. Notes in Recently Deleted can't be edited |
+| POST | `/api/notes/bulk` | Apply one action to many notes: `move` (with `folder_id`), `bookmark`, `unbookmark`, `global`, `unglobal`, `delete`, `recover`, `purge`. None of these reorder the list |
 | POST | `/api/notes/{id}/todos` | Add a todo item (enforces the item cap) |
 | DELETE | `/api/notes/{id}/todos/{index}` | Complete a todo item (it disappears) |
 | GET, POST | `/api/wallpapers` | List your uploaded wallpapers, or upload one (JPEG body) |
 | GET, DELETE | `/api/wallpapers/{id}` | Fetch or delete an uploaded wallpaper (anything using it resets to default) |
 | GET | `/api/view-wallpapers` | Wallpapers set on the built-in views |
-| PUT | `/api/view-wallpapers/{view}` | Set the wallpaper of a built-in view (`all`, `quick`, `bookmarks`, `todos`, `most_used`) |
+| PUT | `/api/view-wallpapers/{view}` | Set the wallpaper of a built-in view (`all`, `quick`, `bookmarks`, `todos`, `most_used`, `deleted`) |
 
 All folder and note endpoints require a logged-in session and only ever return the current user's own data.
 

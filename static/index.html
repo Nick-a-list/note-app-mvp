@@ -104,6 +104,7 @@
           <li class="side-row"><button data-smart="bookmarks" onclick="selectSmartFolder('bookmarks')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><span class="w-4 shrink-0 text-center text-xs leading-none" aria-hidden="true">🔖</span><span class="truncate">Bookmarked</span></button></li>
           <li class="side-row"><button data-smart="todos" onclick="selectSmartFolder('todos')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">All Todo Lists</span></button></li>
           <li class="side-row"><button data-smart="most_used" onclick="selectSmartFolder('most_used')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 012-2h3.586a1 1 0 01.707.293L9.707 5.707A1 1 0 0010.414 6H16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg><span class="truncate">Top 20 Most Used</span></button></li>
+          <li class="side-row"><button data-smart="deleted" onclick="selectSmartFolder('deleted')" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 flex items-center gap-2"><svg class="w-4 h-4 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5.5 5.5l.7 10.5h7.6l.7-10.5M8.5 8.75v4.5M11.5 8.75v4.5"/></svg><span class="truncate">Recently Deleted</span></button></li>
         </ul>
       </div>
       <div>
@@ -127,10 +128,11 @@
     <div class="p-3 border-b border-stone-200 space-y-2">
       <div class="flex items-center justify-between">
         <h2 id="current-view-title" class="font-semibold text-stone-800 truncate">All Notes</h2>
-        <div class="flex gap-1">
+        <div id="create-btns" class="flex gap-1">
           <button onclick="createNewNote('regular')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium rounded shadow-sm">+ Note</button>
           <button onclick="createNewNote('todo')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded shadow-sm">+ Todo</button>
         </div>
+        <button id="select-all-btn" onclick="toggleSelectAll()" class="hidden text-xs font-medium text-amber-600 hover:underline px-1">Select All</button>
       </div>
       <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
     </div>
@@ -138,7 +140,7 @@
   </section>
 
   <main id="editor-workspace" class="flex-1 flex flex-col wp-default-paper transition-all duration-200">
-    <header class="px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <header class="relative z-20 px-6 py-3 bg-white/85 backdrop-blur border-b border-stone-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex items-center gap-2 text-xs">
         <button id="folder-wp-btn" onclick="openWallpaperPicker('folder')" title="Wallpaper for every note in this folder" class="flex items-center bg-stone-100 hover:bg-stone-200 px-2 py-1 rounded border border-stone-200 text-stone-700">
           <span>Folder wallpaper: <span id="folder-wp-name" class="font-semibold"></span></span>
@@ -147,16 +149,21 @@
           <span>Note wallpaper: <span id="note-wp-name" class="font-semibold"></span></span>
         </button>
       </div>
-      <div id="note-toolbar" class="hidden items-center gap-3 text-xs">
-        <label class="flex items-center gap-1 cursor-pointer bg-stone-100 px-2 py-1 rounded border border-stone-200">
-          <input type="checkbox" id="note-global" onchange="saveActiveNote()" />
-          <span>🌐 Global</span>
-        </label>
-        <label class="flex items-center gap-1 cursor-pointer bg-stone-100 px-2 py-1 rounded border border-stone-200">
-          <input type="checkbox" id="note-bookmarked" onchange="saveActiveNote()" />
-          <span>🔖 Bookmark</span>
-        </label>
-        <button id="delete-btn" onclick="deleteActiveNote()" class="flex items-center gap-1 cursor-pointer bg-stone-100 px-2 py-1 rounded border border-stone-200 text-rose-600 font-medium hover:bg-rose-50 hover:border-rose-200">
+      <div id="header-actions" class="flex items-center gap-2 text-xs">
+        <button id="done-btn" onclick="exitSelectMode()" class="hidden px-3 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white font-semibold">Done</button>
+        <div id="more-wrap" class="relative">
+          <button id="more-btn" onclick="toggleMoreMenu(event)" aria-label="More actions" aria-haspopup="true" class="flex items-center h-7 cursor-pointer bg-stone-100 hover:bg-stone-200 px-2.5 rounded border border-stone-200 text-stone-700">
+            <svg class="w-4 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="16" cy="10" r="1.7"/></svg>
+          </button>
+          <div id="more-menu" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-30 text-sm" role="menu">
+            <button id="menu-move" onclick="menuAction('move')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Move to…</span></button>
+            <button id="menu-bookmark" onclick="menuAction('bookmark')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Bookmark</span><span id="menu-bookmark-check" class="text-amber-600 font-semibold"></span></button>
+            <button id="menu-global" onclick="menuAction('global')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Global</span><span id="menu-global-check" class="text-amber-600 font-semibold"></span></button>
+            <div class="my-1.5 border-t border-stone-200"></div>
+            <button id="menu-select" onclick="menuAction('select')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100"><span>Select Notes</span></button>
+          </div>
+        </div>
+        <button id="delete-btn" onclick="deleteActiveNote()" class="hidden items-center gap-1 h-7 cursor-pointer bg-stone-100 px-2.5 rounded border border-stone-200 text-rose-600 font-medium hover:bg-rose-50 hover:border-rose-200">
           <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5.5 5.5l.7 10.5h7.6l.7-10.5M8.5 8.75v4.5M11.5 8.75v4.5"/></svg>
           <span>Delete</span>
         </button>
@@ -167,10 +174,25 @@
       <p class="text-stone-500 text-sm bg-white/90 backdrop-blur-sm px-5 py-3 rounded-xl border border-stone-200/80 shadow-sm">Select a note on the left or create a new one to start writing.</p>
     </div>
 
+    <div id="bulk-panel" class="hidden flex-1 flex items-center justify-center p-8">
+      <div class="bg-white/90 backdrop-blur-sm rounded-2xl border border-stone-200/80 shadow-sm px-8 py-7 text-center max-w-md w-full">
+        <p id="bulk-count" class="text-2xl font-bold text-stone-900"></p>
+        <p id="bulk-sub" class="text-sm text-stone-500 mt-1 mb-5"></p>
+        <div id="bulk-buttons" class="flex flex-wrap justify-center gap-2"></div>
+      </div>
+    </div>
+
     <div id="editor-container" class="hidden flex-1 flex flex-col p-8 max-w-3xl w-full mx-auto overflow-y-auto">
+      <div id="trash-banner" class="hidden mb-3 items-center justify-between gap-3 bg-rose-50/95 border border-rose-200 text-rose-900 text-sm rounded-xl px-4 py-3">
+        <span id="trash-message"></span>
+        <span class="flex gap-2 shrink-0">
+          <button onclick="recoverActive()" class="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg">Recover</button>
+          <button onclick="purgeActive()" class="px-3 py-1 bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-semibold rounded-lg">Delete Permanently</button>
+        </span>
+      </div>
       <div class="mb-3 bg-white/90 backdrop-blur-sm rounded-xl border border-stone-200/80 shadow-sm px-4 py-3">
-        <div class="flex items-center justify-between mb-1 text-xs text-stone-500">
-          <span id="note-meta-info"></span>
+        <div class="flex items-center justify-between mb-1 text-xs text-stone-500 min-h-[1.5rem]">
+          <span id="note-meta-info" class="flex items-center gap-1.5"></span>
           <span id="save-status" class="text-emerald-600 font-medium"></span>
         </div>
         <input id="note-title" type="text" maxlength="200" placeholder="Note Title..." oninput="debouncedSave()" class="w-full text-2xl font-bold bg-transparent focus:outline-none text-stone-900 disabled:text-stone-400" />
@@ -189,7 +211,7 @@
           </div>
           <span id="todo-count-badge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-xs">0 / 10</span>
         </div>
-        <form onsubmit="addTodoItem(event)" class="flex gap-2 mb-4">
+        <form id="todo-form" onsubmit="addTodoItem(event)" class="flex gap-2 mb-4">
           <input id="new-todo-input" type="text" maxlength="300" placeholder="Add a todo item..." class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-emerald-600" />
           <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg">Add</button>
         </form>
@@ -211,6 +233,17 @@
       <div id="wp-grid" class="grid grid-cols-3 gap-3 mt-4"></div>
       <p id="wp-msg" class="text-xs min-h-[1rem] mt-3 text-stone-500"></p>
       <input id="wp-file" type="file" accept="image/*" class="hidden" onchange="handleWallpaperFile(this)" />
+    </div>
+  </div>
+
+  <!-- Move picker -->
+  <div id="move-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeMoveModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[80vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="move-title">
+      <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-stone-200">
+        <h3 id="move-title" class="font-semibold text-stone-900"></h3>
+        <button onclick="closeMoveModal()" aria-label="Close" class="text-stone-400 hover:text-stone-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div id="move-list" class="overflow-y-auto thin-scroll py-1"></div>
     </div>
   </div>
 
@@ -369,18 +402,21 @@
     let folders = [], notes = [], currentFolderId = null, currentSmartFolder = 'all', activeNote = null, saveTimer = null;
     let loadSeq = 0, editSeq = 0, searchTimer = null, sessionGen = 0, migrationChecked = false, migrating = false;
     let viewWallpapers = {}, wallpapers = [], wallpapersLoaded = false;
+    let selecting = false, selectedIds = new Set(), menuOpenId = null, currentViewName = 'All Notes', moveIds = [];
+    const isTrash = () => currentSmartFolder === 'deleted';
+    const TRASH_DAYS = 30;
+    const daysLeft = n => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - Date.parse(n.deleted_at)) / 86400000));
+    const TRASH_ICON = '<svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5.5 5.5l.7 10.5h7.6l.7-10.5M8.5 8.75v4.5M11.5 8.75v4.5"/></svg>';
 
     function resetState() {
-      folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all';
+      folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all'; currentViewName = 'All Notes';
       activeNote = null; clearTimeout(saveTimer); sessionGen++;
+      selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
-      closeWallpaperPicker();
-      $('editor-container').classList.add('hidden');
-      $('note-toolbar').classList.add('hidden');
-      $('note-toolbar').classList.remove('flex');
-      $('empty-state').classList.remove('hidden');
+      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal();
       $('search-input').value = '';
       $('sync-note').textContent = '';
+      updateChrome();
     }
 
     async function startSession(user) {
@@ -431,8 +467,9 @@
     function renderFolders() {
       $('folders-list').innerHTML = folders.map(f => `
         <li class="side-row" draggable="true" data-fid="${f.id}">
-          <div role="button" tabindex="0" onclick="selectFolder(${f.id})" onkeydown="if (event.key === 'Enter') selectFolder(${f.id})" title="Drag to reorder" class="w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 cursor-pointer flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
+          <div role="button" tabindex="0" onclick="selectFolder(${f.id})" onkeydown="if (event.key === 'Enter') selectFolder(${f.id})" title="Drag to reorder" class="group w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 cursor-pointer flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
             ${FOLDER_ICON}<span class="truncate">${esc(f.name)}</span>
+            ${f.folder_type !== 'quick' && folders.length > 1 ? `<button onclick="event.stopPropagation(); deleteFolder(${f.id})" title="Delete folder" aria-label="Delete folder ${esc(f.name)}" class="ml-auto shrink-0 p-0.5 rounded text-stone-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 focus:opacity-100">${TRASH_ICON}</button>` : ''}
           </div>
         </li>
       `).join('');
@@ -496,17 +533,25 @@
       if (res.ok) { const f = await res.json(); folders.push(f); selectFolder(f.id); }
     }
 
+    // Switching view: leave select mode, close menus, and drop an open note that doesn't belong to the new view type.
+    function enterView(toTrash) {
+      selecting = false; selectedIds = new Set(); menuOpenId = null; closeMoreMenu();
+      if (activeNote && !!activeNote.deleted_at !== toTrash) { activeNote = null; clearTimeout(saveTimer); }
+    }
+
     function selectFolder(id) {
       currentFolderId = id; currentSmartFolder = null;
-      $('current-view-title').textContent = (folders.find(f => f.id === id) || {}).name || 'Folder';
-      renderFolders(); loadNotes();
+      currentViewName = (folders.find(f => f.id === id) || {}).name || 'Folder';
+      enterView(false);
+      renderFolders(); loadNotes(); updateChrome();
     }
 
     function selectSmartFolder(key) {
       currentSmartFolder = key; currentFolderId = null;
-      const titles = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used' };
-      $('current-view-title').textContent = titles[key] || 'Notes';
-      renderFolders(); loadNotes();
+      const titles = { all: 'All Notes', quick: 'Quick Notes', bookmarks: 'Bookmarked Notes', todos: 'All Todo Lists', most_used: 'Top 20 Most Used', deleted: 'Recently Deleted' };
+      currentViewName = titles[key] || 'Notes';
+      enterView(key === 'deleted');
+      renderFolders(); loadNotes(); updateChrome();
     }
 
     // ===================== Wallpapers =====================
@@ -546,11 +591,10 @@
       paintWp($('editor-workspace'), effectiveWallpaperId(), 'flex-1 flex flex-col transition-all duration-200');
       const ctx = contextWallpaperId();
       $('folder-wp-name').textContent = wpName(ctx);
+      const showNoteBtn = !!activeNote && !activeNote.deleted_at && !selecting;
       const noteBtn = $('note-wp-btn');
-      noteBtn.classList.toggle('hidden', !activeNote); noteBtn.classList.toggle('flex', !!activeNote);
-      if (activeNote) {
-        $('note-wp-name').textContent = activeNote.wallpaper ? wpName(activeNote.wallpaper) : 'Default';
-      }
+      noteBtn.classList.toggle('hidden', !showNoteBtn); noteBtn.classList.toggle('flex', showNoteBtn);
+      if (showNoteBtn) $('note-wp-name').textContent = activeNote.wallpaper ? wpName(activeNote.wallpaper) : 'Default';
     }
 
     async function loadViewWallpapers() {
@@ -596,7 +640,7 @@
     function openWallpaperPicker(mode) {
       if (mode === 'note' && !activeNote) return;
       wpMode = mode;
-      $('wp-title').textContent = mode === 'note' ? 'Wallpaper for this note' : `Wallpaper for ${$('current-view-title').textContent}`;
+      $('wp-title').textContent = mode === 'note' ? 'Wallpaper for this note' : `Wallpaper for ${currentViewName}`;
       $('wp-sub').textContent = mode === 'note'
         ? 'Pick Default to follow whichever folder this note is viewed in.'
         : 'Every note and todo list here uses it, except ones with their own wallpaper.';
@@ -606,7 +650,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWallpaperPicker(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -730,7 +774,8 @@
       const list = await Promise.all((await res.json()).map(hydrate));
       if (mySeq !== loadSeq || gen !== sessionGen) return;   // a newer request has started; don't let this older answer overwrite it
       notes = list;
-      renderNotesList();
+      selectedIds = new Set([...selectedIds].filter(id => notes.some(n => n.id === id)));
+      renderNotesList(); updateChrome();
       if (!migrationChecked && currentSmartFolder === 'all') { migrationChecked = true; migratePlaintextNotes(list); }
     }
 
@@ -769,27 +814,49 @@
     function notePreview(n) {
       if (n._lock === 'legacy') return 'Locked with an old passphrase';
       if (n._lock === 'failed') return 'Could not be decrypted';
-      if (n.note_type === 'todo') return `Todo list · ${(n.todo_items || []).length}/${n.max_items_rule}`;
-      return (n.content || '').slice(0, 200);
+      const left = n.deleted_at ? `${daysLeft(n)}d left · ` : '';
+      if (n.note_type === 'todo') return `${left}Todo list · ${(n.todo_items || []).length}/${n.max_items_rule}`;
+      return left + (n.content || '').slice(0, 200);
     }
 
     function renderNotesList() {
       const container = $('notes-list'), shown = visibleNotes();
       if (!shown.length) {
-        container.innerHTML = `<p class="p-6 text-xs text-stone-400 text-center">${notes.length ? 'No matching notes.' : 'No notes found.'}</p>`;
+        container.innerHTML = `<p class="p-6 text-xs text-stone-400 text-center">${notes.length ? 'No matching notes.' : isTrash() ? 'No recently deleted notes.' : 'No notes found.'}</p>`;
         return;
       }
-      container.innerHTML = shown.map(n => `
-        <div onclick="openNote(${n.id})" class="note-row p-3.5 cursor-pointer hover:bg-stone-50 transition ${activeNote && activeNote.id === n.id ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''}">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <h4 class="font-semibold text-sm text-stone-800 truncate">${esc(n.title || 'Untitled')}</h4>
-            <div class="flex items-center gap-1 shrink-0">
-              ${n.is_global ? '🌐' : ''} ${n.is_bookmarked ? '🔖' : ''}
+      container.innerHTML = shown.map(rowHtml).join('');
+    }
+
+    function rowHtml(n) {
+      const active = !selecting && activeNote && activeNote.id === n.id;
+      const open = active && menuOpenId === n.id;
+      const checked = selecting && selectedIds.has(n.id);
+      const chevron = active ? `<button onclick="event.stopPropagation(); toggleRowMenu(${n.id})" aria-label="Note actions" aria-expanded="${open}" title="Actions" class="w-5 h-5 flex items-center justify-center rounded text-stone-500 hover:bg-stone-200/80"><svg class="w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>` : '';
+      const tick = selecting ? `<span class="w-5 h-5 shrink-0 mt-0.5 rounded-full border flex items-center justify-center text-[11px] ${checked ? 'bg-amber-500 border-amber-500 text-white' : 'border-stone-300 bg-white'}">${checked ? '✓' : ''}</span>` : '';
+      return `
+        <div class="note-row">
+          <div onclick="${selecting ? `toggleSelect(${n.id})` : `rowClick(${n.id})`}" class="p-3.5 cursor-pointer hover:bg-stone-50 transition flex gap-3 ${active ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''} ${checked ? 'bg-amber-50/70' : ''}">
+            ${tick}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <h4 class="font-semibold text-sm text-stone-800 truncate">${esc(n.title || 'Untitled')}</h4>
+                <div class="flex items-center gap-1 shrink-0">${n.is_global ? '🌐' : ''} ${n.is_bookmarked ? '🔖' : ''} ${chevron}</div>
+              </div>
+              <p class="text-xs text-stone-500 truncate">${esc(notePreview(n))}</p>
             </div>
           </div>
-          <p class="text-xs text-stone-500 truncate">${esc(notePreview(n))}</p>
-        </div>
-      `).join('');
+          ${open ? rowMenuHtml(n) : ''}
+        </div>`;
+    }
+
+    function rowMenuHtml(n) {
+      const b = (label, act, extra = '') => `<button onclick="event.stopPropagation(); rowAction('${act}')" class="flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-stone-200 bg-white hover:bg-stone-100 ${extra}">${label}</button>`;
+      const items = n.deleted_at
+        ? b('Recover', 'recover') + b(TRASH_ICON + 'Delete Permanently', 'purge', 'text-rose-600 font-medium')
+        : b('Move', 'move') + b(n.is_bookmarked ? 'Remove Bookmark' : 'Bookmark', n.is_bookmarked ? 'unbookmark' : 'bookmark')
+          + b(n.is_global ? 'Remove Global' : 'Global', n.is_global ? 'unglobal' : 'global') + b(TRASH_ICON + 'Delete', 'delete', 'text-rose-600 font-medium');
+      return `<div id="row-menu-${n.id}" class="flex flex-wrap gap-1.5 px-3.5 pb-3 pt-0.5 bg-amber-50/80 border-l-4 border-amber-500">${items}</div>`;
     }
 
     // ===================== Editor =====================
@@ -826,17 +893,11 @@
 
     function showNote(note) {
       activeNote = note;
-      applyCurrentWallpaper();
-
-      $('empty-state').classList.add('hidden');
-      $('editor-container').classList.remove('hidden');
-      $('note-toolbar').classList.remove('hidden');
-      $('note-toolbar').classList.add('flex');
+      if (menuOpenId !== note.id) menuOpenId = null;
+      const trashed = !!note.deleted_at;
 
       $('note-title').value = note.title;
-      $('note-title').disabled = note._lock === 'failed';
-      $('note-global').checked = note.is_global;
-      $('note-bookmarked').checked = note.is_bookmarked;
+      $('note-title').disabled = note._lock === 'failed' || trashed;
 
       const cb = $('note-content'), tb = $('todo-container'), banner = $('lock-banner');
       banner.classList.add('hidden'); banner.classList.remove('flex');
@@ -852,10 +913,10 @@
           $('lock-unlock-btn').classList.toggle('hidden', note._lock !== 'legacy');
           banner.classList.remove('hidden'); banner.classList.add('flex');
         } else {
-          cb.value = note.content; cb.disabled = false; cb.placeholder = 'Jot down your thoughts...';
+          cb.value = note.content; cb.disabled = trashed; cb.placeholder = 'Jot down your thoughts...';
         }
       }
-      renderNotesList();
+      renderNotesList(); applyCurrentWallpaper(); updateChrome();
     }
 
     function debouncedSave() {
@@ -866,21 +927,21 @@
     }
 
     async function saveActiveNote(refreshList = true) {
-      if (!activeNote || activeNote._lock === 'failed') return;
+      if (!activeNote || activeNote._lock === 'failed' || activeNote.deleted_at) return;
       const note = activeNote, id = note.id, seq = ++editSeq;
-      const titleText = $('note-title').value, global = $('note-global').checked, bookmarked = $('note-bookmarked').checked;
+      const titleText = $('note-title').value;
       const isRegular = note.note_type === 'regular' && !note._lock;
       const contentText = isRegular ? $('note-content').value : null;
-      const body = { title: await seal(titleText), is_global: global, is_bookmarked: bookmarked };
+      const body = { title: await seal(titleText) };   // bookmark / global are changed from the menus, not from here
       if (isRegular) body.content = await seal(contentText);
       const res = await fetch(`/api/notes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const status = $('save-status');
       if (!res.ok) { if (activeNote && activeNote.id === id) status.textContent = 'Save failed. Check your connection.'; return; }
       const saved = await res.json();
       const current = activeNote && activeNote.id === id ? activeNote : note;
-      const readable = { ...saved, title: titleText, content: isRegular ? contentText : current.content, todo_items: current.todo_items, _lock: note._lock, _needsSeal: false };
+      const readable = { ...saved, title: titleText, content: isRegular ? contentText : current.content, todo_items: current.todo_items, is_global: current.is_global, is_bookmarked: current.is_bookmarked, wallpaper: current.wallpaper ?? saved.wallpaper, _lock: note._lock, _needsSeal: false };
       if (activeNote && activeNote.id === id) {
-        Object.assign(activeNote, { title: titleText, content: readable.content, is_global: saved.is_global, is_bookmarked: saved.is_bookmarked, updated_at: saved.updated_at, _needsSeal: false });
+        Object.assign(activeNote, { title: titleText, content: readable.content, updated_at: saved.updated_at, _needsSeal: false });
         if (seq === editSeq) status.textContent = 'Saved ✓';   // not if more typing happened while this was saving
       }
       applySavedNoteToList(readable, refreshList);
@@ -907,12 +968,13 @@
     }
 
     function renderTodoItems() {
-      const items = activeNote.todo_items || [];
+      const items = activeNote.todo_items || [], trashed = !!activeNote.deleted_at;
       $('todo-count-badge').textContent = `${items.length} / ${activeNote.max_items_rule}`;
+      $('todo-form').classList.toggle('hidden', trashed);
       $('todo-items-list').innerHTML = items.length ? items.map((t, i) => `
-        <li onclick="completeTodo(${i})" class="flex items-center justify-between px-3.5 py-2.5 bg-stone-50 hover:bg-emerald-50 border border-stone-200 rounded-lg cursor-pointer transition">
+        <li ${trashed ? '' : `onclick="completeTodo(${i})"`} class="flex items-center justify-between px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-lg transition ${trashed ? '' : 'hover:bg-emerald-50 cursor-pointer'}">
           <span class="text-sm text-stone-800">${esc(t)}</span>
-          <span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>
+          ${trashed ? '' : '<span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>'}
         </li>
       `).join('') : `<li class="text-xs text-stone-400 italic py-4 text-center">No pending todos.</li>`;
     }
@@ -921,7 +983,7 @@
       e.preventDefault();
       const input = $('new-todo-input');
       const val = input.value.trim();
-      if (!val || !activeNote) return;
+      if (!val || !activeNote || activeNote.deleted_at) return;
       const id = activeNote.id;
       const res = await postJson(`/api/notes/${id}/todos`, { text: await seal(val) });
       if (res.ok) {
@@ -932,7 +994,7 @@
     }
 
     async function completeTodo(idx) {
-      if (!activeNote) return;
+      if (!activeNote || activeNote.deleted_at) return;
       const id = activeNote.id;
       const res = await fetch(`/api/notes/${id}/todos/${idx}`, { method: 'DELETE' });
       if (res.ok) {
@@ -942,18 +1004,215 @@
       }
     }
 
+    // Deleting is instant: the note goes to Recently Deleted, where it can be recovered for 30 days.
     async function deleteActiveNote() {
-      if (!activeNote || !confirm('Delete note?')) return;
-      const id = activeNote.id;
-      clearTimeout(saveTimer);
-      activeNote = null;
-      $('editor-container').classList.add('hidden');
-      $('empty-state').classList.remove('hidden');
-      $('note-toolbar').classList.add('hidden'); $('note-toolbar').classList.remove('flex');
-      notes = notes.filter(n => n.id !== id);
-      renderNotesList(); applyCurrentWallpaper();
-      const res = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
-      if (!res.ok) loadNotes();   // server refused: bring it back
+      if (!activeNote || activeNote.deleted_at) return;
+      await runAction([activeNote.id], 'delete');
+    }
+
+    // ===================== Note actions: menus, selecting, moving, recovering =====================
+    function selectedList() { return visibleNotes().filter(n => selectedIds.has(n.id)); }
+
+    function updateListTitle() {
+      $('current-view-title').textContent = selecting ? `${selectedList().length} Selected` : currentViewName;
+    }
+
+    // One place that brings every piece of surrounding screen (header buttons, menus, banners, panes) in line with the state.
+    function updateChrome() {
+      const trashed = !!(activeNote && activeNote.deleted_at);
+      const live = !!activeNote && !trashed && !selecting;
+      $('done-btn').classList.toggle('hidden', !selecting);
+      $('more-wrap').classList.toggle('hidden', selecting);
+      $('delete-btn').classList.toggle('hidden', !live); $('delete-btn').classList.toggle('flex', live);
+      for (const id of ['menu-move', 'menu-bookmark', 'menu-global']) $(id).disabled = !live;
+      $('menu-bookmark-check').textContent = live && activeNote.is_bookmarked ? '✓' : '';
+      $('menu-global-check').textContent = live && activeNote.is_global ? '✓' : '';
+      $('create-btns').classList.toggle('hidden', isTrash() || selecting);
+      const sa = $('select-all-btn');
+      sa.classList.toggle('hidden', !selecting);
+      const visible = visibleNotes();
+      sa.textContent = visible.length && visible.every(n => selectedIds.has(n.id)) ? 'Deselect All' : 'Select All';
+      updateListTitle();
+      renderBadges();
+      const banner = $('trash-banner'), showBanner = trashed && !selecting;
+      banner.classList.toggle('hidden', !showBanner); banner.classList.toggle('flex', showBanner);
+      if (trashed) { const d = daysLeft(activeNote); $('trash-message').textContent = `This note is in Recently Deleted and will be removed permanently in ${d} day${d === 1 ? '' : 's'}. Recover it to edit.`; }
+      const showEditor = !!activeNote && !selecting;
+      $('editor-container').classList.toggle('hidden', !showEditor);
+      $('empty-state').classList.toggle('hidden', showEditor || selecting);
+      $('bulk-panel').classList.toggle('hidden', !selecting);
+      renderBulkPanel();
+    }
+
+    // The small 🔖 / 🌐 labels above the title. Click one to switch it off.
+    function renderBadges() {
+      const el = $('note-meta-info');
+      if (!activeNote) { el.innerHTML = ''; return; }
+      const trashed = !!activeNote.deleted_at;
+      const pill = (label, action, hint) => trashed
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-stone-600">${label}</span>`
+        : `<button onclick="runAction([activeNote.id], '${action}')" title="${hint}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-600">${label}<span class="text-stone-400">×</span></button>`;
+      el.innerHTML = (activeNote.is_bookmarked ? pill('🔖 Bookmarked', 'unbookmark', 'Remove bookmark') : '') + (activeNote.is_global ? pill('🌐 Global', 'unglobal', 'Remove from global') : '');
+    }
+
+    // ---- the ⋯ menu ----
+    function toggleMoreMenu(e) { e.stopPropagation(); $('more-menu').classList.toggle('hidden'); }
+    function closeMoreMenu() { $('more-menu').classList.add('hidden'); }
+    document.addEventListener('click', e => { if (!e.target.closest('#more-wrap')) closeMoreMenu(); });
+
+    async function menuAction(act) {
+      closeMoreMenu();
+      if (act === 'select') { enterSelectMode(); return; }
+      const n = activeNote;
+      if (!n || n.deleted_at) return;
+      if (act === 'move') openMoveModal([n.id]);
+      else if (act === 'bookmark') await runAction([n.id], n.is_bookmarked ? 'unbookmark' : 'bookmark');
+      else if (act === 'global') await runAction([n.id], n.is_global ? 'unglobal' : 'global');
+    }
+
+    // ---- the menu that opens under the selected note ----
+    function rowClick(id) {
+      if (activeNote && activeNote.id === id) { toggleRowMenu(id); return; }
+      menuOpenId = null;
+      openNote(id);
+    }
+    function toggleRowMenu(id) {
+      menuOpenId = menuOpenId === id ? null : id;
+      renderNotesList();
+      if (menuOpenId) { const el = $('row-menu-' + id); if (el) el.scrollIntoView({ block: 'nearest' }); }
+    }
+    async function rowAction(act) {
+      const n = activeNote;
+      if (!n) return;
+      if (act === 'move') { menuOpenId = null; renderNotesList(); openMoveModal([n.id]); return; }
+      if (act === 'purge' && !confirmPurge(1)) return;
+      await runAction([n.id], act);
+    }
+
+    // ---- selecting several notes ----
+    async function enterSelectMode() {
+      if (selecting) return;
+      if (activeNote && saveTimer) { clearTimeout(saveTimer); saveTimer = null; await saveActiveNote(false); }   // don't lose typing
+      selecting = true; selectedIds = new Set(); menuOpenId = null; activeNote = null;
+      renderNotesList(); applyCurrentWallpaper(); updateChrome();
+    }
+    function exitSelectMode() {
+      selecting = false; selectedIds = new Set();
+      renderNotesList(); applyCurrentWallpaper(); updateChrome();
+    }
+    function toggleSelect(id) {
+      if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+      renderNotesList(); updateChrome();
+    }
+    function toggleSelectAll() {
+      const visible = visibleNotes();
+      if (visible.every(n => selectedIds.has(n.id))) selectedIds = new Set(); else selectedIds = new Set(visible.map(n => n.id));
+      renderNotesList(); updateChrome();
+    }
+
+    function renderBulkPanel() {
+      if (!selecting) return;
+      const sel = selectedList(), n = sel.length, trash = isTrash(), total = visibleNotes().length;
+      $('bulk-count').textContent = n ? `${n} note${n === 1 ? '' : 's'} selected` : 'No notes selected';
+      $('bulk-sub').textContent = trash
+        ? (n ? 'Recover them, or delete them permanently.' : 'Pick notes, or recover or delete everything in Recently Deleted.')
+        : (n ? 'Choose what to do with them.' : 'Tick the notes you want to change on the left.');
+      const btn = (label, onclick, disabled, extra = '') => `<button onclick="${onclick}" ${disabled ? 'disabled' : ''} class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-40 disabled:hover:bg-stone-100 disabled:cursor-not-allowed ${extra}">${label}</button>`;
+      if (trash) {
+        $('bulk-buttons').innerHTML = btn(n ? 'Recover' : 'Recover All', "bulkAct('recover')", !total)
+          + btn(TRASH_ICON + (n ? 'Delete Permanently' : 'Delete All'), "bulkAct('purge')", !total, 'text-rose-600');
+      } else {
+        const allBm = n > 0 && sel.every(x => x.is_bookmarked), allGl = n > 0 && sel.every(x => x.is_global);
+        $('bulk-buttons').innerHTML = btn('Move to…', 'bulkMove()', !n)
+          + btn(allBm ? 'Remove Bookmark' : 'Bookmark', `bulkAct('${allBm ? 'unbookmark' : 'bookmark'}')`, !n)
+          + btn(allGl ? 'Remove Global' : 'Global', `bulkAct('${allGl ? 'unglobal' : 'global'}')`, !n)
+          + btn(TRASH_ICON + 'Delete', "bulkAct('delete')", !n, 'text-rose-600');
+      }
+    }
+
+    async function bulkAct(action) {
+      let ids = selectedList().map(n => n.id);
+      if (isTrash() && !ids.length) ids = visibleNotes().map(n => n.id);   // nothing ticked in Recently Deleted = "all"
+      if (!ids.length) return;
+      if (action === 'purge' && !confirmPurge(ids.length)) return;
+      exitSelectMode();
+      await runAction(ids, action);
+    }
+    function bulkMove() { const ids = selectedList().map(n => n.id); if (ids.length) openMoveModal(ids); }
+
+    const confirmPurge = count => confirm(count === 1 ? 'Permanently delete this note? This cannot be undone.' : `Permanently delete these ${count} notes? This cannot be undone.`);
+    function recoverActive() { if (activeNote && activeNote.deleted_at) runAction([activeNote.id], 'recover'); }
+    function purgeActive() { if (activeNote && activeNote.deleted_at && confirmPurge(1)) runAction([activeNote.id], 'purge'); }
+
+    // ---- Move to… ----
+    function openMoveModal(ids) {
+      moveIds = ids;
+      $('move-title').textContent = ids.length > 1 ? `Move ${ids.length} notes to…` : 'Move to…';
+      const here = ids.length === 1 ? (notes.find(n => n.id === ids[0]) || activeNote || {}).folder_id : null;
+      $('move-list').innerHTML = folders.map(f => `
+        <button onclick="doMove(${f.id})" class="w-full flex items-center gap-2.5 px-5 py-2.5 text-left text-sm hover:bg-stone-100">
+          ${FOLDER_ICON.replace('text-stone-400', 'text-amber-500')}<span class="truncate flex-1">${esc(f.name)}</span>${f.id === here ? '<span class="text-amber-600 font-semibold">✓</span>' : ''}
+        </button>`).join('');
+      $('move-modal').classList.remove('hidden'); $('move-modal').classList.add('flex');
+    }
+    function closeMoveModal() { $('move-modal').classList.add('hidden'); $('move-modal').classList.remove('flex'); }
+    async function doMove(folderId) {
+      const ids = moveIds;
+      closeMoveModal();
+      if (!ids.length) return;
+      if (ids.length === 1) { const n = notes.find(x => x.id === ids[0]) || activeNote; if (n && n.folder_id === folderId) return; }
+      if (selecting) exitSelectMode();
+      await runAction(ids, 'move', folderId);
+    }
+
+    // Applies one action to some notes: the screen updates straight away, then the server is told in one request.
+    async function runAction(ids, action, folderId) {
+      const idSet = new Set(ids);
+      const patchAll = patch => { notes.forEach(n => { if (idSet.has(n.id)) Object.assign(n, patch); }); if (activeNote && idSet.has(activeNote.id)) Object.assign(activeNote, patch); };
+      let reload = false;
+      if (action === 'delete' || action === 'recover' || action === 'purge') {
+        notes = notes.filter(n => !idSet.has(n.id));
+      } else if (action === 'bookmark' || action === 'unbookmark') {
+        patchAll({ is_bookmarked: action === 'bookmark' });
+        if (currentSmartFolder === 'bookmarks' && action === 'unbookmark') notes = notes.filter(n => !idSet.has(n.id));
+        notes.sort(compareNotes);
+      } else if (action === 'global' || action === 'unglobal') {
+        patchAll({ is_global: action === 'global' });
+        notes.sort(compareNotes); reload = true;   // global notes appear in every folder, so what's listed here may change
+      } else if (action === 'move') {
+        patchAll({ folder_id: folderId });
+        if (currentFolderId && folderId !== currentFolderId) notes = notes.filter(n => !(idSet.has(n.id) && !n.is_global));
+        reload = true;
+      }
+      if (activeNote && idSet.has(activeNote.id) && !notes.some(n => n.id === activeNote.id)) { activeNote = null; clearTimeout(saveTimer); }
+      menuOpenId = null;
+      renderNotesList(); applyCurrentWallpaper(); updateChrome();
+      let res;
+      try { res = await postJson('/api/notes/bulk', { ids, action, folder_id: folderId ?? null }); } catch { res = { ok: false, json: async () => ({}) }; }
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        alert(typeof b.detail === 'string' ? b.detail : 'That did not work. Please try again.');
+        loadNotes(); return false;
+      }
+      if (reload) loadNotes();
+      return true;
+    }
+
+    // ---- deleting a folder ----
+    async function deleteFolder(id) {
+      await loadFolders();   // fresh note counts for the question below
+      const f = folders.find(x => x.id === id);
+      if (!f) return;
+      const n = f.note_count || 0;
+      const ok = confirm(n
+        ? `Delete the folder “${f.name}” and its ${n} note${n === 1 ? '' : 's'}? The notes move to Recently Deleted, where you can recover them for 30 days.`
+        : `Delete the empty folder “${f.name}”?`);
+      if (!ok) return;
+      const res = await fetch(`/api/folders/${id}`, { method: 'DELETE' });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); alert(typeof b.detail === 'string' ? b.detail : 'Could not delete that folder.'); return; }
+      if (activeNote && activeNote.folder_id === id) { activeNote = null; clearTimeout(saveTimer); }
+      await loadFolders();
+      if (currentFolderId === id) selectSmartFolder('all'); else { loadNotes(); updateChrome(); }
     }
 
     setupFolderDragging();

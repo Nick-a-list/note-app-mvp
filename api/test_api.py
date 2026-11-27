@@ -476,3 +476,195 @@ def test_folder_order_rules(client):
     assert bob.put("/api/folders/order", json={"ids": ids}).status_code == 400                  # cannot touch someone else's
     assert [f["id"] for f in client.get("/api/folders").json()] == ids                          # nothing changed
     assert TestClient(app).put("/api/folders/order", json={"ids": ids}).status_code == 401
+
+
+# ---------- Recently Deleted ----------
+
+def folders_of(c):
+    return c.get("/api/folders").json()
+
+
+def mknote(c, folder_id, title="n", **extra):
+    res = c.post("/api/notes", json={"folder_id": folder_id, "title": title, **extra})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def ids_in(c, query=""):
+    return [n["id"] for n in c.get("/api/notes" + query).json()]
+
+
+def test_deleting_moves_a_note_to_recently_deleted_and_it_can_be_recovered(client):
+    folder = folders_of(client)[0]["id"]
+    keep, gone = mknote(client, folder, "keep"), mknote(client, folder, "gone", content="body")
+    before = client.get(f"/api/notes/{gone['id']}").json()["updated_at"]
+
+    assert client.delete(f"/api/notes/{gone['id']}").status_code == 204
+    assert client.delete(f"/api/notes/{gone['id']}").status_code == 204          # pressing twice is harmless
+    assert gone["id"] not in ids_in(client)
+    for view in ("all", "quick", "bookmarks", "todos", "most_used"):
+        assert gone["id"] not in ids_in(client, f"?smart_folder={view}")
+    assert gone["id"] not in ids_in(client, f"?folder_id={folder}")
+    assert ids_in(client, "?smart_folder=deleted") == [gone["id"]]
+    kept = client.get(f"/api/notes/{gone['id']}").json()
+    assert kept["deleted_at"] is not None and kept["content"] == "body" and kept["updated_at"] == before
+
+    res = client.post("/api/notes/bulk", json={"ids": [gone["id"]], "action": "recover"})
+    assert res.json() == {"count": 1}
+    assert gone["id"] in ids_in(client) and ids_in(client, "?smart_folder=deleted") == []
+    assert client.get(f"/api/notes/{gone['id']}").json()["folder_id"] == folder      # back where it came from
+    assert keep["id"] in ids_in(client)
+
+
+def test_notes_in_recently_deleted_are_read_only(client):
+    folder = folders_of(client)[0]["id"]
+    note = mknote(client, folder, "t")
+    todo = mknote(client, folder, "todo", note_type="todo", todo_items=["a"], max_items_rule=5)
+    client.post("/api/notes/bulk", json={"ids": [note["id"], todo["id"]], "action": "delete"})
+    assert client.put(f"/api/notes/{note['id']}", json={"title": "edit"}).status_code == 409
+    assert client.put(f"/api/notes/{note['id']}", json={"wallpaper": "night-sky"}).status_code == 409
+    assert client.post(f"/api/notes/{todo['id']}/todos", json={"text": "b"}).status_code == 409
+    assert client.delete(f"/api/notes/{todo['id']}/todos/0").status_code == 409
+    for action in ("move", "bookmark", "global"):
+        res = client.post("/api/notes/bulk", json={"ids": [note["id"]], "action": action, "folder_id": folder})
+        assert res.status_code == 409
+    assert client.get(f"/api/notes/{note['id']}").json()["title"] == "t"
+    assert client.get(f"/api/notes/{note['id']}").json()["view_count"] == 0          # looking at the trash is not a "use"
+
+
+def test_permanent_delete_only_from_recently_deleted(client):
+    folder = folders_of(client)[0]["id"]
+    n = mknote(client, folder)
+    assert client.delete(f"/api/notes/{n['id']}?permanent=true").status_code == 409     # not in the trash yet
+    assert client.post("/api/notes/bulk", json={"ids": [n["id"]], "action": "purge"}).status_code == 409
+    client.delete(f"/api/notes/{n['id']}")
+    assert client.delete(f"/api/notes/{n['id']}?permanent=true").status_code == 204
+    assert client.get(f"/api/notes/{n['id']}").status_code == 404
+    a, b = mknote(client, folder), mknote(client, folder)
+    client.post("/api/notes/bulk", json={"ids": [a["id"], b["id"]], "action": "delete"})
+    assert client.post("/api/notes/bulk", json={"ids": [a["id"], b["id"]], "action": "purge"}).json() == {"count": 2}
+    assert ids_in(client, "?smart_folder=deleted") == []
+
+
+def test_bulk_actions(client):
+    f1, f2 = [f["id"] for f in folders_of(client)[:2]]
+    a, b, c = (mknote(client, f1, t) for t in "abc")
+    ids = [a["id"], b["id"]]
+    order_before = ids_in(client)
+
+    assert client.post("/api/notes/bulk", json={"ids": ids, "action": "bookmark"}).json() == {"count": 2}
+    got = {n["id"]: n for n in client.get("/api/notes").json()}
+    assert got[a["id"]]["is_bookmarked"] and got[b["id"]]["is_bookmarked"] and not got[c["id"]]["is_bookmarked"]
+    assert got[a["id"]]["updated_at"] == a["updated_at"]                               # not counted as an edit
+    assert client.post("/api/notes/bulk", json={"ids": ids, "action": "unbookmark"}).status_code == 200
+    assert ids_in(client) == order_before                                               # order back to what it was
+
+    client.post("/api/notes/bulk", json={"ids": [c["id"]], "action": "global"})
+    assert ids_in(client)[0] == c["id"]                                                 # globals sit on top
+    assert c["id"] in ids_in(client, f"?folder_id={f2}")                                # and show up in every folder
+    client.post("/api/notes/bulk", json={"ids": [c["id"]], "action": "unglobal"})
+    assert c["id"] not in ids_in(client, f"?folder_id={f2}")
+
+    assert client.post("/api/notes/bulk", json={"ids": ids, "action": "move", "folder_id": f2}).json() == {"count": 2}
+    assert set(ids_in(client, f"?folder_id={f2}")) == set(ids) and ids_in(client, f"?folder_id={f1}") == [c["id"]]
+    assert client.post("/api/notes/bulk", json={"ids": ids, "action": "delete"}).json() == {"count": 2}
+    assert client.post("/api/notes/bulk", json={"ids": ids, "action": "delete"}).json() == {"count": 0}   # already deleted
+    assert client.post("/api/notes/bulk", json={"ids": [c["id"]], "action": "recover"}).json() == {"count": 0}  # not deleted
+
+
+def test_bulk_rules_and_privacy(client):
+    folder = folders_of(client)[0]["id"]
+    mine = mknote(client, folder)
+    bob = make_user("bobby")
+    bobs_folder = folders_of(bob)[0]["id"]
+    theirs = mknote(bob, bobs_folder, "private")
+
+    assert client.post("/api/notes/bulk", json={"ids": [mine["id"], theirs["id"]], "action": "delete"}).status_code == 404
+    assert client.post("/api/notes/bulk", json={"ids": [theirs["id"]], "action": "bookmark"}).status_code == 404
+    assert client.post("/api/notes/bulk", json={"ids": [mine["id"]], "action": "move", "folder_id": bobs_folder}).status_code == 404
+    assert client.post("/api/notes/bulk", json={"ids": [mine["id"]], "action": "move"}).status_code == 422
+    assert client.post("/api/notes/bulk", json={"ids": [mine["id"]], "action": "explode"}).status_code == 422
+    assert client.post("/api/notes/bulk", json={"ids": [], "action": "delete"}).status_code == 422
+    assert bob.get(f"/api/notes/{theirs['id']}").json()["deleted_at"] is None            # nothing leaked through
+    assert mine["id"] in ids_in(client)
+    assert TestClient(app).post("/api/notes/bulk", json={"ids": [mine["id"]], "action": "delete"}).status_code == 401
+
+
+def test_deleted_notes_are_not_counted_in_metrics(monkeypatch, client):
+    monkeypatch.setenv("ADMIN_TOKEN", "secret")
+    folder = folders_of(client)[0]["id"]
+    n = mknote(client, folder)
+    mknote(client, folder)
+    stats = lambda: TestClient(app).get("/api/admin/stats", headers={"X-Admin-Token": "secret"}).json()["total_notes"]
+    assert stats() == 2
+    client.delete(f"/api/notes/{n['id']}")
+    assert stats() == 1
+
+
+def test_notes_are_removed_for_good_after_30_days(client):
+    from datetime import timedelta
+    from . import models
+    folder = folders_of(client)[0]["id"]
+    old, recent, live = mknote(client, folder, "old"), mknote(client, folder, "recent"), mknote(client, folder, "live")
+    client.post("/api/notes/bulk", json={"ids": [old["id"], recent["id"]], "action": "delete"})
+    with TestingSessionLocal() as db:
+        db.get(models.Note, old["id"]).deleted_at = models.utc_now() - timedelta(days=31)
+        db.get(models.Note, recent["id"]).deleted_at = models.utc_now() - timedelta(days=29)
+        db.commit()
+    assert ids_in(client, "?smart_folder=deleted") == [recent["id"]]                 # cleaned up when the trash is opened
+    assert client.get(f"/api/notes/{old['id']}").status_code == 404
+    assert live["id"] in ids_in(client)
+
+    with TestingSessionLocal() as db:
+        db.get(models.Note, recent["id"]).deleted_at = models.utc_now() - timedelta(days=45)
+        db.commit()
+    client.get("/api/auth/me")                                                          # ...and whenever the app is opened
+    assert client.get(f"/api/notes/{recent['id']}").status_code == 404
+
+
+# ---------- Deleting folders ----------
+
+def test_deleting_a_folder_sends_its_notes_to_recently_deleted(client):
+    fs = folders_of(client)
+    quick = [f for f in fs if f["folder_type"] == "quick"][0]
+    target = [f for f in fs if f["folder_type"] != "quick"][0]
+    doomed = client.post("/api/folders", json={"name": "Doomed"}).json()
+    a, b = mknote(client, doomed["id"], "a"), mknote(client, doomed["id"], "b", is_global=True)
+    already = mknote(client, doomed["id"], "already gone")
+    client.delete(f"/api/notes/{already['id']}")
+    survivor = mknote(client, target["id"], "survivor")
+    assert next(f for f in folders_of(client) if f["id"] == doomed["id"])["note_count"] == 2   # trashed notes are not counted
+
+    assert client.delete(f"/api/folders/{doomed['id']}").status_code == 204
+    assert doomed["id"] not in [f["id"] for f in folders_of(client)]
+    assert set(ids_in(client, "?smart_folder=deleted")) == {a["id"], b["id"], already["id"]}   # recoverable, not lost
+    assert set(ids_in(client)) == {survivor["id"]}
+    client.post("/api/notes/bulk", json={"ids": [a["id"]], "action": "recover"})
+    assert a["id"] in ids_in(client) and client.get(f"/api/notes/{a['id']}").json()["folder_id"] != doomed["id"]
+    assert quick["id"] in [f["id"] for f in folders_of(client)]
+
+
+def test_folder_delete_rules(client):
+    fs = folders_of(client)
+    quick = [f for f in fs if f["folder_type"] == "quick"][0]
+    assert client.delete(f"/api/folders/{quick['id']}").status_code == 400                     # Quick Notes is protected
+    for f in [f for f in fs if f["folder_type"] != "quick"][:-1]:
+        assert client.delete(f"/api/folders/{f['id']}").status_code == 204
+    last = [f for f in folders_of(client) if f["folder_type"] != "quick"][0]
+    assert client.delete(f"/api/folders/{last['id']}").status_code == 204                      # only Quick Notes left...
+    assert [f["folder_type"] for f in folders_of(client)] == ["quick"]
+    assert client.delete(f"/api/folders/{quick['id']}").status_code == 400
+
+
+def test_existing_database_gets_deleted_at_and_keeps_notes():
+    old = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with old.begin() as conn:
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(30) UNIQUE, password_hash VARCHAR(255), created_at DATETIME, last_seen_at DATETIME)"))
+        conn.execute(text("CREATE TABLE folders (id INTEGER PRIMARY KEY, user_id INTEGER, name VARCHAR(100), folder_type VARCHAR(30), wallpaper VARCHAR(255), created_at DATETIME)"))
+        conn.execute(text("CREATE TABLE notes (id INTEGER PRIMARY KEY, user_id INTEGER, folder_id INTEGER, title VARCHAR(200), content TEXT, note_type VARCHAR(30), todo_items JSON, max_items_rule INTEGER, is_encrypted BOOLEAN, encryption_iv VARCHAR(128), encryption_salt VARCHAR(128), is_bookmarked BOOLEAN, bookmark_color VARCHAR(30), is_global BOOLEAN, view_count INTEGER, created_at DATETIME, updated_at DATETIME, wallpaper VARCHAR(64))"))
+        conn.execute(text("INSERT INTO notes (id, user_id, folder_id, title) VALUES (1, 1, 1, 'Keep me')"))
+    init_schema(old)
+    insp = inspect(old)
+    assert "deleted_at" in {c["name"] for c in insp.get_columns("notes")}
+    with old.begin() as conn:
+        assert conn.execute(text("SELECT title, deleted_at FROM notes")).one() == ("Keep me", None)

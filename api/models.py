@@ -69,6 +69,9 @@ class Note(Base):
     # Wallpaper for just this note: a preset name or "custom:<id>". NULL means "use the wallpaper of whatever folder it is viewed in".
     wallpaper = Column(String(64), nullable=True)
 
+    # Set when the note is moved to Recently Deleted. NULL means a normal note. Removed for good after 30 days.
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 

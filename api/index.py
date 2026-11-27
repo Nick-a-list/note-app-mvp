@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlencode
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import desc, func, inspect, or_, text
+from sqlalchemy import case, desc, func, inspect, or_, text
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -70,6 +70,8 @@ def upgrade_columns(bind) -> None:
     columns = {c["name"]: c for c in insp.get_columns("notes")}
     if "wallpaper" not in columns:
         _run_ddl(bind, "ALTER TABLE notes ADD COLUMN wallpaper VARCHAR(64)")
+    if "deleted_at" not in columns:
+        _run_ddl(bind, "ALTER TABLE notes ADD COLUMN deleted_at " + ("TIMESTAMP WITH TIME ZONE" if bind.dialect.name == "postgresql" else "DATETIME"))
     # Titles are now stored encrypted, which makes them longer than the old 200-character limit (Postgres enforces it).
     title_length = getattr(columns["title"]["type"], "length", None)
     if bind.dialect.name == "postgresql" and title_length is not None:
@@ -234,6 +236,22 @@ def upgrade_login(
     return None
 
 
+RECENTLY_DELETED_DAYS = 30
+
+
+def purge_expired_deleted(db: Session, user_id: int) -> None:
+    """Notes stay in Recently Deleted for 30 days, then go for good. There is no scheduler on this host,
+    so this runs whenever the person opens the app or looks at Recently Deleted."""
+    cutoff = models.utc_now() - timedelta(days=RECENTLY_DELETED_DAYS)
+    removed = (
+        db.query(models.Note)
+        .filter(models.Note.user_id == user_id, models.Note.deleted_at.isnot(None), models.Note.deleted_at < cutoff)
+        .delete(synchronize_session=False)
+    )
+    if removed:
+        db.commit()
+
+
 @app.get("/api/auth/me", response_model=schemas.UserResponse)
 def me(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
@@ -246,6 +264,7 @@ def me(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(g
         user.last_seen_at = now
         db.commit()
         db.refresh(user)
+    purge_expired_deleted(db, user_id)
     return user
 
 
@@ -260,7 +279,7 @@ def admin_stats(_: None = Depends(auth.require_admin), db: Session = Depends(get
     total_users = db.query(func.count(models.User.id)).scalar() or 0
     new_users_7d = db.query(func.count(models.User.id)).filter(models.User.created_at >= week_ago).scalar() or 0
     active_users_7d = db.query(func.count(models.User.id)).filter(models.User.last_seen_at >= week_ago).scalar() or 0
-    total_notes = db.query(func.count(models.Note.id)).scalar() or 0
+    total_notes = db.query(func.count(models.Note.id)).filter(models.Note.deleted_at.is_(None)).scalar() or 0
 
     day = func.date(models.User.created_at)
     rows = (
@@ -287,7 +306,7 @@ def admin_stats(_: None = Depends(auth.require_admin), db: Session = Depends(get
 
 # ==================== WALLPAPERS ====================
 
-VIEW_KEYS = ("all", "quick", "bookmarks", "todos", "most_used")
+VIEW_KEYS = ("all", "quick", "bookmarks", "todos", "most_used", "deleted")
 MAX_WALLPAPERS_PER_USER = 12
 MAX_WALLPAPER_BYTES = 1_500_000
 
@@ -439,12 +458,21 @@ def _get_owned_note(db: Session, note_id: int, user_id: int) -> models.Note:
 
 @app.get("/api/folders", response_model=List[schemas.FolderResponse])
 def list_folders(user_id: int = Depends(auth.get_current_user_id), db: Session = Depends(get_db)):
-    return (
+    folders = (
         db.query(models.Folder)
         .filter(models.Folder.user_id == user_id)
         .order_by(models.Folder.position.asc(), models.Folder.id.asc())
         .all()
     )
+    counts = dict(
+        db.query(models.Note.folder_id, func.count(models.Note.id))
+        .filter(models.Note.user_id == user_id, models.Note.deleted_at.is_(None))
+        .group_by(models.Note.folder_id)
+        .all()
+    )
+    for f in folders:
+        f.note_count = counts.get(f.id, 0)
+    return folders
 
 
 @app.put("/api/folders/order", response_model=List[schemas.FolderResponse])
@@ -511,8 +539,30 @@ def delete_folder(
     user_id: int = Depends(auth.get_current_user_id),
     db: Session = Depends(get_db),
 ):
+    """Deleting a folder sends its notes to Recently Deleted, where they can be recovered.
+    They are moved to another folder first, because every note has to live in a folder."""
     folder = _get_owned_folder(db, folder_id, user_id)
-    db.delete(folder)
+    if folder.folder_type == "quick":
+        raise HTTPException(status_code=400, detail="The Quick Notes folder cannot be deleted.")
+    others = (
+        db.query(models.Folder)
+        .filter(models.Folder.user_id == user_id, models.Folder.id != folder_id)
+        .order_by(models.Folder.position.asc(), models.Folder.id.asc())
+        .all()
+    )
+    if not others:
+        raise HTTPException(status_code=400, detail="You need at least one folder.")
+    target = next((f for f in others if f.folder_type != "quick"), others[0])
+    db.query(models.Note).filter(models.Note.folder_id == folder_id).update(
+        {
+            "folder_id": target.id,
+            "deleted_at": case((models.Note.deleted_at.is_(None), models.utc_now()), else_=models.Note.deleted_at),
+            "updated_at": models.Note.updated_at,  # not an edit
+        },
+        synchronize_session=False,
+    )
+    db.expire_all()
+    db.delete(db.get(models.Folder, folder_id))
     db.commit()
     return None
 
@@ -524,8 +574,8 @@ def list_notes(
     folder_id: Optional[int] = Query(None, description="Filter by specific folder ID"),
     smart_folder: Optional[str] = Query(
         None,
-        pattern="^(all|quick|bookmarks|most_used|todos)$",
-        description="Built-in smart views: all, quick, bookmarks, most_used (top 20), todos",
+        pattern="^(all|quick|bookmarks|most_used|todos|deleted)$",
+        description="Built-in smart views: all, quick, bookmarks, most_used (top 20), todos, deleted (Recently Deleted)",
     ),
     search: Optional[str] = Query(None, description="Search notes by title or plaintext content"),
     bookmark_color: Optional[str] = Query(None, description="Filter by bookmark color"),
@@ -533,6 +583,11 @@ def list_notes(
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Note).filter(models.Note.user_id == user_id)
+
+    if smart_folder == "deleted":
+        purge_expired_deleted(db, user_id)
+        return query.filter(models.Note.deleted_at.isnot(None)).order_by(desc(models.Note.deleted_at)).all()
+    query = query.filter(models.Note.deleted_at.is_(None))  # every other view only shows normal notes
 
     if smart_folder == "bookmarks":
         query = query.filter(models.Note.is_bookmarked.is_(True))
@@ -588,9 +643,10 @@ def get_note(
     db: Session = Depends(get_db),
 ):
     note = _get_owned_note(db, note_id, user_id)
-    note.view_count += 1
-    db.commit()
-    db.refresh(note)
+    if note.deleted_at is None:
+        note.view_count += 1
+        db.commit()
+        db.refresh(note)
     return note
 
 
@@ -625,6 +681,8 @@ def update_note(
     db: Session = Depends(get_db),
 ):
     note = _get_owned_note(db, note_id, user_id)
+    if note.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="This note is in Recently Deleted. Recover it to edit it.")
 
     update_data = note_in.model_dump(exclude_unset=True)
     _require_own_wallpaper(db, update_data.get("wallpaper"), user_id)
@@ -657,13 +715,71 @@ def update_note(
 @app.delete("/api/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_note(
     note_id: int,
+    permanent: bool = Query(False, description="Remove for good. Only allowed for notes already in Recently Deleted."),
     user_id: int = Depends(auth.get_current_user_id),
     db: Session = Depends(get_db),
 ):
     note = _get_owned_note(db, note_id, user_id)
-    db.delete(note)
+    if permanent:
+        if note.deleted_at is None:
+            raise HTTPException(status_code=409, detail="Move the note to Recently Deleted first.")
+        db.delete(note)
+    elif note.deleted_at is None:
+        note.deleted_at = models.utc_now()
+        flag_modified(note, "updated_at")  # deleting is not an edit
     db.commit()
     return None
+
+
+@app.post("/api/notes/bulk")
+def bulk_notes(
+    body: schemas.NoteBulk,
+    user_id: int = Depends(auth.get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Apply one action to several notes in a single request: move, bookmark, global, delete, recover, purge.
+    All of the notes must be yours. None of these count as an edit, so the list order is not shuffled."""
+    ids = set(body.ids)
+    notes = db.query(models.Note).filter(models.Note.user_id == user_id, models.Note.id.in_(ids)).all()
+    if len(notes) != len(ids):
+        raise HTTPException(status_code=404, detail="Some of those notes were not found.")
+    action = body.action
+    now = models.utc_now()
+
+    if action in ("move", "bookmark", "unbookmark", "global", "unglobal"):
+        if any(n.deleted_at is not None for n in notes):
+            raise HTTPException(status_code=409, detail="Notes in Recently Deleted cannot be changed. Recover them first.")
+    if action == "move":
+        if body.folder_id is None:
+            raise HTTPException(status_code=422, detail="Choose a folder to move the notes to.")
+        _get_owned_folder(db, body.folder_id, user_id)
+    if action == "purge" and any(n.deleted_at is None for n in notes):
+        raise HTTPException(status_code=409, detail="Only notes in Recently Deleted can be deleted permanently.")
+
+    changed = 0
+    for n in notes:
+        if action == "purge":
+            db.delete(n)
+            changed += 1
+            continue
+        if action == "delete":
+            if n.deleted_at is not None:
+                continue
+            n.deleted_at = now
+        elif action == "recover":
+            if n.deleted_at is None:
+                continue
+            n.deleted_at = None
+        elif action == "move":
+            n.folder_id = body.folder_id
+        elif action in ("bookmark", "unbookmark"):
+            n.is_bookmarked = action == "bookmark"
+        elif action in ("global", "unglobal"):
+            n.is_global = action == "global"
+        flag_modified(n, "updated_at")
+        changed += 1
+    db.commit()
+    return {"count": changed}
 
 
 # ==================== TAP-TO-DISAPPEAR TODO ENDPOINTS ====================
@@ -676,6 +792,8 @@ def add_todo_item(
     db: Session = Depends(get_db),
 ):
     note = _get_owned_note(db, note_id, user_id)
+    if note.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="This note is in Recently Deleted. Recover it to edit it.")
     if note.note_type != "todo":
         raise HTTPException(status_code=400, detail="This note is not a todo list note.")
 
@@ -702,6 +820,8 @@ def complete_and_disappear_todo_item(
 ):
     """Makes a todo item disappear immediately when tapped."""
     note = _get_owned_note(db, note_id, user_id)
+    if note.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="This note is in Recently Deleted. Recover it to edit it.")
     if note.note_type != "todo":
         raise HTTPException(status_code=400, detail="This note is not a todo list note.")
 
