@@ -580,7 +580,8 @@
       `).join('');
       document.querySelectorAll('[data-smart]').forEach(b => {
         const on = b.dataset.smart === currentSmartFolder;
-        b.classList.toggle('bg-stone-800', on); b.classList.toggle('text-amber-400', on); b.classList.toggle('font-semibold', on);
+        const green = b.dataset.smart === 'todos';   // todo lists have their own colour, matching the + Todo button
+        b.classList.toggle('bg-stone-800', on); b.classList.toggle(green ? 'text-emerald-400' : 'text-amber-400', on); b.classList.toggle('font-semibold', on);
       });
       applyCurrentWallpaper();
     }
@@ -942,11 +943,12 @@
       const active = !selecting && activeNote && activeNote.id === n.id;
       const open = active && menuOpenId === n.id;
       const checked = selecting && selectedIds.has(n.id);
+      const a = n.note_type === 'todo' ? { tick: 'bg-emerald-600 border-emerald-600', on: 'bg-emerald-50/80 border-l-4 border-emerald-600', soft: 'bg-emerald-50/70' } : { tick: 'bg-amber-500 border-amber-500', on: 'bg-amber-50/80 border-l-4 border-amber-500', soft: 'bg-amber-50/70' };
       const chevron = active ? `<button onclick="event.stopPropagation(); toggleRowMenu(${n.id})" aria-label="Note actions" aria-expanded="${open}" title="Actions" class="w-5 h-5 flex items-center justify-center rounded text-stone-500 hover:bg-stone-200/80"><svg class="w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>` : '';
-      const tick = selecting ? `<span class="w-5 h-5 shrink-0 mt-0.5 rounded-full border flex items-center justify-center text-[11px] ${checked ? 'bg-amber-500 border-amber-500 text-white' : 'border-stone-300 bg-white'}">${checked ? '✓' : ''}</span>` : '';
+      const tick = selecting ? `<span class="w-5 h-5 shrink-0 mt-0.5 rounded-full border flex items-center justify-center text-[11px] ${checked ? a.tick + ' text-white' : 'border-stone-300 bg-white'}">${checked ? '✓' : ''}</span>` : '';
       return `
         <div class="note-row">
-          <div onclick="${selecting ? `toggleSelect(${n.id})` : `rowClick(${n.id})`}" class="p-3.5 cursor-pointer hover:bg-stone-50 transition flex gap-3 ${active ? 'bg-amber-50/80 border-l-4 border-amber-500' : ''} ${checked ? 'bg-amber-50/70' : ''}">
+          <div onclick="${selecting ? `toggleSelect(${n.id})` : `rowClick(${n.id})`}" class="p-3.5 cursor-pointer hover:bg-stone-50 transition flex gap-3 ${active ? a.on : ''} ${checked ? a.soft : ''}">
             ${tick}
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2 mb-1">
@@ -956,17 +958,17 @@
               <p class="text-xs text-stone-500 truncate">${esc(notePreview(n))}</p>
             </div>
           </div>
-          ${open ? rowMenuHtml(n) : ''}
+          ${open ? rowMenuHtml(n, a.on) : ''}
         </div>`;
     }
 
-    function rowMenuHtml(n) {
+    function rowMenuHtml(n, tone) {
       const b = (label, act, extra = '') => `<button onclick="event.stopPropagation(); rowAction('${act}')" class="flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-stone-200 bg-white hover:bg-stone-100 ${extra}">${label}</button>`;
       const items = n.deleted_at
         ? b('Recover', 'recover') + b(TRASH_ICON + 'Delete Permanently', 'purge', 'text-rose-600 font-medium')
         : b('Move', 'move') + (n._lock ? '' : b('Duplicate', 'duplicate')) + b(n.is_bookmarked ? 'Remove Bookmark' : 'Bookmark', n.is_bookmarked ? 'unbookmark' : 'bookmark')
           + b(n.is_global ? 'Remove Global' : 'Global', n.is_global ? 'unglobal' : 'global') + b(TRASH_ICON + 'Delete', 'delete', 'text-rose-600 font-medium');
-      return `<div id="row-menu-${n.id}" class="flex flex-wrap gap-1.5 px-3.5 pb-3 pt-0.5 bg-amber-50/80 border-l-4 border-amber-500">${items}</div>`;
+      return `<div id="row-menu-${n.id}" class="flex flex-wrap gap-1.5 px-3.5 pb-3 pt-0.5 ${tone}">${items}</div>`;
     }
 
     // ===================== Editor =====================
