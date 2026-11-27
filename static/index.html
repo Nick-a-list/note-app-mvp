@@ -314,6 +314,17 @@
     </div>
   </div>
 
+  <!-- Welcome (shown once after sign-up) -->
+  <div id="welcome-modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) dismissWelcome()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-text">
+      <h3 id="welcome-title" class="text-lg font-semibold text-stone-900">Welcome to Notes</h3>
+      <p id="welcome-text" class="mt-2 text-sm text-stone-600 leading-relaxed">This is a personal note-taking app. Take a look around and try things out. Click the gear icon at the bottom left to open Settings and find the Guide. Enjoy :)</p>
+      <div class="mt-5 flex justify-end">
+        <button id="welcome-ok" type="button" onclick="dismissWelcome()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Got it</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings -->
   <div id="settings-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeSettings()">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] min-h-[28rem] overflow-y-auto thin-scroll" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -393,6 +404,7 @@
           <h4 class="font-semibold">Your password and your privacy</h4>
           <p class="mt-1">Your notes are encrypted in your browser before they are saved, using a key made from your password. That means nobody, including whoever runs this app, can read them. It also means <strong>there is no password reset</strong>: if you forget your password, your notes cannot be recovered. Download a backup from <button type="button" onclick="showTab('account')" class="underline font-medium">Settings → Account</button> every so often.</p>
         </section>
+        <p class="text-xs text-stone-500"><button type="button" id="welcome-again" onclick="showWelcome()" class="underline hover:text-stone-800">Show the welcome message again</button></p>
       </div>
 
       <div id="tab-account" role="tabpanel" class="hidden">
@@ -592,6 +604,7 @@
         if (res.ok) {
           cryptoKey = await importNoteKey(d.keyBytes); keyB64 = bytesToB64(d.keyBytes);
           try { sessionStorage.setItem('notes_key', JSON.stringify({ u: username.toLowerCase(), k: bytesToB64(d.keyBytes) })); } catch {}
+          if (authMode === 'register') { try { localStorage.setItem(welcomeKey(username), '1'); } catch {} }
           await startSession(await res.json());
           return;
         }
@@ -621,6 +634,7 @@
       restoring = true;
       folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all'; currentViewName = 'All Notes';
       activeNote = null; previewId = null; clearTimeout(saveTimer); sessionGen++;
+      $('welcome-modal').classList.add('hidden'); $('welcome-modal').classList.remove('flex');
       selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
       closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeSettings();
@@ -635,6 +649,19 @@
       const user = $('current-user').textContent;
       if (!user || restoring || selecting) return;
       try { localStorage.setItem(lastKey(user), JSON.stringify({ folder: currentFolderId, smart: currentSmartFolder, note: activeNote ? activeNote.id : null })); } catch {}
+    }
+
+    // The welcome message shows once, right after an account is created. The "pending" mark is kept in this browser.
+    const welcomeKey = name => 'notes_welcome_' + String(name).toLowerCase();
+    const welcomeOpen = () => !$('welcome-modal').classList.contains('hidden');
+    function showWelcome() {
+      $('welcome-modal').classList.remove('hidden'); $('welcome-modal').classList.add('flex');
+      $('welcome-ok').focus();
+    }
+    function dismissWelcome() {
+      if (!welcomeOpen()) return;
+      $('welcome-modal').classList.add('hidden'); $('welcome-modal').classList.remove('flex');
+      try { const u = $('current-user').textContent; if (u) localStorage.removeItem(welcomeKey(u)); } catch {}
     }
 
     async function startSession(user) {
@@ -657,6 +684,7 @@
       restoring = false;
       if (Number.isInteger(last.note) && !activeNote && notes.some(n => n.id === last.note)) await openNote(last.note);
       updateChrome();   // saves the position
+      try { if (localStorage.getItem(welcomeKey(user.username))) showWelcome(); } catch {}
     }
 
     async function logout() {
@@ -886,7 +914,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { dismissWelcome(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -1654,7 +1682,7 @@
     // ===================== Keyboard shortcuts =====================
     document.addEventListener('keydown', e => {
       if (!prefs.shortcuts || e.isComposing || e.key === 'Escape') return;
-      if (!$('auth-overlay').classList.contains('hidden')) return;   // not signed in yet
+      if (!$('auth-overlay').classList.contains('hidden') || welcomeOpen()) return;   // not signed in yet, or the welcome message is open
       const mod = e.ctrlKey || e.metaKey;
       if (mod && !e.altKey && !e.shiftKey && e.target === $('note-content') && canEditText()) {
         if (e.code === 'KeyB') { e.preventDefault(); mdWrap('**', '**', 'bold text'); }
