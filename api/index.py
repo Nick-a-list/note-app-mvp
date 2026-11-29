@@ -438,6 +438,7 @@ def admin_stats(_: None = Depends(auth.require_admin), db: Session = Depends(get
 
 VIEW_KEYS = ("all", "quick", "bookmarks", "todos", "most_used", "deleted")
 MAX_WALLPAPERS_PER_USER = 12
+MAX_NOTES_PER_USER = 2000   # everything an account holds, Recently Deleted included
 MAX_WALLPAPER_BYTES = 1_500_000
 
 
@@ -796,6 +797,11 @@ def create_note(
         raise HTTPException(status_code=404, detail="Target folder does not exist.")
 
     _require_own_wallpaper(db, note_in.wallpaper, user_id)
+    if db.query(func.count(models.Note.id)).filter(models.Note.user_id == user_id).scalar() >= MAX_NOTES_PER_USER:
+        raise HTTPException(
+            status_code=409,
+            detail=f"You have reached the limit of {MAX_NOTES_PER_USER:,} notes (Recently Deleted counts too). Delete some notes permanently to make room.",
+        )
     note = models.Note(user_id=user_id, **note_in.model_dump())
     db.add(note)
     db.commit()

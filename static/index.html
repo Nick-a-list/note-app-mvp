@@ -274,9 +274,12 @@
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="font-semibold text-stone-800">Tap-to-Disappear Todo List</h3>
-            <p class="text-xs text-stone-500">Tap any item to complete and remove it immediately.</p>
+            <p class="text-xs text-stone-500">Tap an item, then tap it again to complete and remove it. Tap the counter to change the limit.</p>
           </div>
-          <span id="todo-count-badge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-xs">0 / 10</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="todo-count-badge" onclick="editTodoLimit()" title="Change the item limit" class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold text-xs cursor-pointer">0 / 10</button>
+            <input id="todo-limit-input" type="number" min="1" max="50" aria-label="Item limit (1 to 50)" onblur="commitTodoLimit()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); } else if (event.key === 'Escape') { event.stopPropagation(); this.value = ''; closeTodoLimit(); }" class="hidden w-16 px-1.5 py-0.5 text-xs border border-emerald-400 rounded focus:outline-none" />
+          </div>
         </div>
         <form id="todo-form" onsubmit="addTodoItem(event)" class="flex gap-2 mb-4">
           <input id="new-todo-input" type="text" maxlength="300" placeholder="Add a todo item..." class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-emerald-600" />
@@ -312,6 +315,12 @@
       </div>
       <div id="move-list" class="overflow-y-auto thin-scroll py-1"></div>
     </div>
+  </div>
+
+  <!-- Undo bar -->
+  <div id="undo-bar" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 items-center gap-4 bg-stone-900 text-white text-sm rounded-lg shadow-xl pl-4 pr-2 py-2">
+    <span id="undo-text"></span>
+    <button id="undo-btn" type="button" class="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-600 font-semibold">Undo</button>
   </div>
 
   <!-- Welcome (shown once after sign-up) -->
@@ -376,10 +385,10 @@
         <section>
           <h4 class="font-semibold text-stone-900">Working with notes</h4>
           <ul class="list-disc pl-5 mt-1 space-y-1">
-            <li>Notes save by themselves a moment after you stop typing.</li>
+            <li>Notes save by themselves a moment after you stop typing. If you delete one by mistake, press <strong>Undo</strong> in the bar that appears, or recover it from Recently Deleted. An account can hold up to 2,000 notes.</li>
             <li>The <strong>⋯</strong> menu (top right) moves, duplicates, bookmarks or marks a note <strong>Global</strong>, which shows it in every folder. Bookmarked and Global notes stay at the top of the list.</li>
             <li>To act on several notes at once, choose ⋯ → Select Notes.</li>
-            <li>Todo lists have an item limit. Click an item to make it disappear.</li>
+            <li>Todo lists have an item limit (10 to start). Click the counter to change it, up to 50. To clear an item, tap it twice.</li>
             <li>Search looks through titles and text of the notes you can see.</li>
           </ul>
         </section>
@@ -634,7 +643,7 @@
       restoring = true;
       folders = []; notes = []; currentFolderId = null; currentSmartFolder = 'all'; currentViewName = 'All Notes';
       activeNote = null; previewId = null; clearTimeout(saveTimer); sessionGen++;
-      $('welcome-modal').classList.add('hidden'); $('welcome-modal').classList.remove('flex');
+      $('welcome-modal').classList.add('hidden'); $('welcome-modal').classList.remove('flex'); hideUndo(); armedTodo = null;
       selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
       closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeSettings();
@@ -1265,10 +1274,11 @@
       const items = activeNote.todo_items || [], trashed = !!activeNote.deleted_at;
       $('todo-count-badge').textContent = `${items.length} / ${activeNote.max_items_rule}`;
       $('todo-form').classList.toggle('hidden', trashed);
+      const armed = i => !!armedTodo && armedTodo.id === activeNote.id && armedTodo.idx === i;
       $('todo-items-list').innerHTML = items.length ? items.map((t, i) => `
-        <li ${trashed ? '' : `onclick="completeTodo(${i})"`} class="flex items-center justify-between px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-lg transition ${trashed ? '' : 'hover:bg-emerald-50 cursor-pointer'}">
+        <li ${trashed ? '' : `onclick="completeTodo(${i})"`} data-armed="${armed(i)}" class="flex items-center justify-between px-3.5 py-2.5 border rounded-lg transition ${trashed ? 'bg-stone-50 border-stone-200' : armed(i) ? 'bg-amber-50 border-amber-400 cursor-pointer' : 'bg-stone-50 border-stone-200 hover:bg-emerald-50 cursor-pointer'}">
           <span class="text-sm text-stone-800">${esc(t)}</span>
-          ${trashed ? '' : '<span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>'}
+          ${trashed ? '' : armed(i) ? '<span class="text-xs text-amber-700 font-semibold">Tap again to clear</span>' : '<span class="text-xs text-emerald-600 font-medium">Tap to clear ✓</span>'}
         </li>
       `).join('') : `<li class="text-xs text-stone-400 italic py-4 text-center">No pending todos.</li>`;
     }
@@ -1287,15 +1297,44 @@
       } else { alert('Max limit reached (10 items)!'); }
     }
 
+    // Clearing an item cannot be undone, so the first tap only "arms" it; a second tap within 3 seconds clears it.
+    let armedTodo = null, armTimer = null;
     async function completeTodo(idx) {
       if (!activeNote || activeNote.deleted_at) return;
       const id = activeNote.id;
+      if (!armedTodo || armedTodo.id !== id || armedTodo.idx !== idx) {
+        armedTodo = { id, idx }; clearTimeout(armTimer);
+        armTimer = setTimeout(() => { armedTodo = null; if (activeNote && activeNote.note_type === 'todo') renderTodoItems(); }, 3000);
+        renderTodoItems(); return;
+      }
+      clearTimeout(armTimer); armedTodo = null;
       const res = await fetch(`/api/notes/${id}/todos/${idx}`, { method: 'DELETE' });
       if (res.ok) {
         const n = await hydrate(await res.json());
         if (!activeNote || activeNote.id !== id) { applySavedNoteToList(n, false); return; }
         activeNote = n; renderTodoItems(); applySavedNoteToList(n, false);
-      }
+      } else renderTodoItems();
+    }
+
+    function editTodoLimit() {
+      if (!activeNote || activeNote.deleted_at || activeNote.note_type !== 'todo') return;
+      const inp = $('todo-limit-input'); inp.value = activeNote.max_items_rule;
+      $('todo-count-badge').classList.add('hidden'); inp.classList.remove('hidden'); inp.focus(); inp.select();
+    }
+    function closeTodoLimit() { $('todo-limit-input').classList.add('hidden'); $('todo-count-badge').classList.remove('hidden'); }
+    async function commitTodoLimit() {
+      const inp = $('todo-limit-input');
+      if (inp.classList.contains('hidden') || !activeNote) return;
+      const id = activeNote.id, n = Number(inp.value), have = (activeNote.todo_items || []).length;
+      closeTodoLimit();
+      if (!Number.isInteger(n) || n < 1 || n > 50) { alert('Choose a limit between 1 and 50.'); return; }
+      if (n === activeNote.max_items_rule) return;
+      if (n < have) { alert(`This list already has ${have} items. Clear some first, or choose ${have} or more.`); return; }
+      const res = await fetch(`/api/notes/${id}?touch=false`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ max_items_rule: n }) });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); alert(typeof b.detail === 'string' ? b.detail : 'Could not change the limit.'); return; }
+      const saved = await hydrate(await res.json());
+      if (activeNote && activeNote.id === id) { activeNote = saved; renderTodoItems(); }
+      applySavedNoteToList(saved, false);
     }
 
     // Deleting is instant: the note goes to Recently Deleted, where it can be recovered for 30 days.
@@ -1443,6 +1482,7 @@
     async function bulkDuplicate() {
       const ids = selectedList().map(n => n.id);
       if (!ids.length) return;
+      if (ids.length > 50 && !confirm(`Make ${ids.length} copies? An account can hold up to 2,000 notes.`)) return;   // asked before leaving select mode, so Cancel keeps the selection
       exitSelectMode();
       await duplicateNotes(ids);
     }
@@ -1495,15 +1535,42 @@
       if (activeNote && idSet.has(activeNote.id) && !notes.some(n => n.id === activeNote.id)) { activeNote = null; clearTimeout(saveTimer); }
       menuOpenId = null;
       renderNotesList(); applyCurrentWallpaper(); updateChrome();
-      let res;
-      try { res = await postJson('/api/notes/bulk', { ids, action, folder_id: folderId ?? null }); } catch { res = { ok: false, json: async () => ({}) }; }
+      const res = await bulkPost(ids, action, folderId);
       if (!res.ok) {
         const b = await res.json().catch(() => ({}));
         alert(typeof b.detail === 'string' ? b.detail : 'That did not work. Please try again.');
         loadNotes(); return false;
       }
       if (reload) loadNotes();
+      if (action === 'delete') showUndo(ids.length === 1 ? 'Note deleted.' : `${ids.length} notes deleted.`, () => undoDelete(ids));
       return true;
+    }
+
+    // The server takes up to 1,000 notes per request, so big selections are sent in batches of 500.
+    async function bulkPost(ids, action, folderId) {
+      for (let i = 0; i < ids.length; i += 500) {
+        let res;
+        try { res = await postJson('/api/notes/bulk', { ids: ids.slice(i, i + 500), action, folder_id: folderId ?? null }); } catch { return { ok: false, json: async () => ({}) }; }
+        if (!res.ok) return res;
+      }
+      return { ok: true };
+    }
+
+    // ---- A short "Undo" bar after deleting ----
+    let undoTimer = null;
+    function showUndo(message, fn) {
+      clearTimeout(undoTimer);
+      $('undo-text').textContent = message;
+      $('undo-btn').onclick = () => { hideUndo(); fn(); };
+      $('undo-bar').classList.remove('hidden'); $('undo-bar').classList.add('flex');
+      undoTimer = setTimeout(hideUndo, 7000);
+    }
+    function hideUndo() { clearTimeout(undoTimer); $('undo-bar').classList.add('hidden'); $('undo-bar').classList.remove('flex'); }
+    async function undoDelete(ids) {
+      const res = await bulkPost(ids, 'recover');
+      if (!res.ok) { alert('Could not undo that. The notes are still in Recently Deleted.'); return; }
+      await loadNotes();
+      if (ids.length === 1 && !isTrash() && !activeNote && notes.some(n => n.id === ids[0])) await openNote(ids[0]);
     }
 
     // ---- Duplicate: an independent copy ("Title copy") that lands in the folder you are looking at ----
@@ -1673,10 +1740,13 @@
         const add = { bullet: '- ', check: '- [ ] ', quote: '> ' }[kind];
         const content = rows.filter(r => r.trim());
         const allMarked = content.length > 0 && content.every(r => mark.test(r));
-        out = rows.map(r => !r.trim() ? r : allMarked ? r.replace(mark, '$1') : r.replace(/^(\s*)(?:- \[[ xX]\] |- |> )?/, '$1' + add));
+        // blank lines are left alone inside a selection, but a selection that is only blank gets the marker
+        out = rows.map(r => !r.trim() && content.length > 0 ? r : allMarked ? r.replace(mark, '$1') : r.replace(/^(\s*)(?:- \[[ xX]\] |- |> )?/, '$1' + add));
       }
       const text = out.join('\n');
-      replaceText(ta, start, end, text, start, start + text.length);
+      // On an empty line just put the marker in and leave the cursor after it, ready to type.
+      const onlyBlank = rows.every(r => !r.trim() && kind !== 'heading') || (kind === 'heading' && rows.length === 1 && !rows[0].trim());
+      replaceText(ta, start, end, text, onlyBlank ? start + text.length : start, start + text.length);
     }
 
     // ===================== Keyboard shortcuts =====================

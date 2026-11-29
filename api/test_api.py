@@ -821,3 +821,37 @@ def test_opening_a_note_does_not_count_as_an_edit(client):
     second = client.get(f"/api/notes/{n['id']}").json()
     assert second["view_count"] == first["view_count"] + 1
     assert second["updated_at"] == first["updated_at"] == n["updated_at"]
+
+
+def test_an_account_cannot_hold_more_than_the_note_limit(client, monkeypatch):
+    from . import index
+    monkeypatch.setattr(index, "MAX_NOTES_PER_USER", 3)
+    fid = client.get("/api/folders").json()[0]["id"]
+    ids = [_note(client, fid, f"n{i}")["id"] for i in range(3)]
+    over = client.post("/api/notes", json={"folder_id": fid, "title": "one too many", "content": "x"})
+    assert over.status_code == 409 and "limit of 3 notes" in over.json()["detail"]
+    # notes in Recently Deleted still count...
+    client.post("/api/notes/bulk", json={"ids": ids[:1], "action": "delete"})
+    assert client.post("/api/notes", json={"folder_id": fid, "title": "still full", "content": "x"}).status_code == 409
+    # ...until they are deleted for good
+    client.post("/api/notes/bulk", json={"ids": ids[:1], "action": "purge"})
+    assert client.post("/api/notes", json={"folder_id": fid, "title": "fits now", "content": "x"}).status_code == 201
+
+
+def test_the_note_limit_is_per_account(client, monkeypatch):
+    from . import index
+    monkeypatch.setattr(index, "MAX_NOTES_PER_USER", 1)
+    fid = client.get("/api/folders").json()[0]["id"]
+    _note(client, fid, "alice's only note")
+    bob = make_user("bob")
+    bfid = bob.get("/api/folders").json()[0]["id"]
+    assert bob.post("/api/notes", json={"folder_id": bfid, "title": "bob's", "content": "x"}).status_code == 201
+
+
+def test_todo_limit_can_be_changed_but_not_below_the_items_already_there(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = client.post("/api/notes", json={"folder_id": fid, "title": "T", "note_type": "todo", "todo_items": ["a", "b", "c"], "max_items_rule": 10}).json()
+    assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 25}).json()["max_items_rule"] == 25
+    assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 2}).status_code == 422
+    assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 51}).status_code == 422
+    assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 3}).status_code == 200
