@@ -173,7 +173,13 @@
         </div>
         <button id="select-all-btn" onclick="toggleSelectAll()" class="hidden text-xs font-medium text-amber-600 hover:underline px-1">Select All</button>
       </div>
-      <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="w-full px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
+      <div class="relative flex items-center gap-1.5">
+        <input id="search-input" type="text" placeholder="Search title or notes..." oninput="debouncedSearch()" class="flex-1 min-w-0 px-3 py-1.5 text-sm bg-stone-100 rounded border border-stone-200 focus:outline-none focus:border-amber-500" />
+        <button id="sort-btn" type="button" onclick="toggleSortMenu()" aria-haspopup="menu" aria-expanded="false" aria-label="Sort notes" title="Sort notes" class="shrink-0 w-8 h-8 flex items-center justify-center rounded border border-stone-200 bg-stone-100 text-stone-600 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h14.25M3 9h9.75M3 13.5h5.25m5.25-.75L17.25 9m0 0L21 12.75M17.25 9v12"/></svg>
+        </button>
+        <div id="sort-menu" role="menu" aria-label="Sort notes by" class="hidden absolute right-0 top-full mt-1 w-56 bg-white border border-stone-200 rounded-lg shadow-lg py-1 z-30"></div>
+      </div>
     </div>
     <div id="notes-list" class="flex-1 overflow-y-auto thin-scroll"></div>
   </div>
@@ -353,10 +359,12 @@
         <div id="sort-options" role="radiogroup" aria-label="Sort notes by" class="mt-2 space-y-1">
           <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="edited" onchange="setSort(this.value)" class="accent-amber-500"> Last edited</label>
           <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="created" onchange="setSort(this.value)" class="accent-amber-500"> Date created</label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="opened" onchange="setSort(this.value)" class="accent-amber-500"> Last opened</label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="views" onchange="setSort(this.value)" class="accent-amber-500"> Most opened</label>
           <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="title" onchange="setSort(this.value)" class="accent-amber-500"> Title (A–Z)</label>
         </div>
-        <label class="flex items-center gap-2.5 mt-3 text-sm cursor-pointer"><input id="sort-reverse" type="checkbox" onchange="setReverse(this.checked)" class="accent-amber-500"> Reverse the order</label>
-        <p class="text-xs text-stone-500 mt-4 leading-relaxed">Global and bookmarked notes always stay at the top. Top 20 Most Used and Recently Deleted keep their own order. This is saved in this browser.</p>
+        <label class="flex items-center gap-2.5 mt-3 text-sm cursor-pointer"><input id="sort-reverse" type="checkbox" onchange="setReverse(this.checked)" class="accent-amber-500"> <span id="sort-reverse-text">Reverse the order</span></label>
+        <p class="text-xs text-stone-500 mt-4 leading-relaxed">Global and bookmarked notes always stay at the top. Top 20 Most Used and Recently Deleted keep their own order. A note you have not opened yet counts from the day it was created. You can also change the sort with the sort button next to the search box. This is saved in this browser.</p>
       </div>
 
       <div id="tab-shortcuts" role="tabpanel" class="hidden px-6 pb-6">
@@ -389,7 +397,7 @@
             <li>The <strong>⋯</strong> menu (top right) moves, duplicates, bookmarks or marks a note <strong>Global</strong>, which shows it in every folder. Bookmarked and Global notes stay at the top of the list.</li>
             <li>To act on several notes at once, choose ⋯ → Select Notes.</li>
             <li>Todo lists have an item limit (10 to start). Click the counter to change it, up to 50. To clear an item, tap it twice.</li>
-            <li>Search looks through titles and text of the notes you can see.</li>
+            <li>Search looks through titles and text of the notes you can see. The sort button beside it orders notes by last edited, date created, last opened, most opened or title, and can reverse any of them.</li>
           </ul>
         </section>
         <section>
@@ -462,7 +470,7 @@
     const PREFS_KEY = 'notes_prefs';
     let prefs = { sort: 'edited', reverse: false, shortcuts: true };
     try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch {}
-    if (!['edited', 'created', 'title'].includes(prefs.sort)) prefs.sort = 'edited';
+    if (!['edited', 'created', 'opened', 'views', 'title'].includes(prefs.sort)) prefs.sort = 'edited';
     const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
     const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
@@ -923,7 +931,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { dismissWelcome(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { dismissWelcome(); closeSortMenu(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -1025,11 +1033,22 @@
 
     // Same ordering the server uses: global first, then bookmarked, then most recently updated.
     // Global notes first, then bookmarked ones, then the order chosen in Settings.
+    const SORTS = ['edited', 'created', 'opened', 'views', 'title'];
+    const SORT_META = {
+      edited:  { label: 'Last edited',  fwd: 'Newest first',      rev: 'Oldest first' },
+      created: { label: 'Date created', fwd: 'Newest first',      rev: 'Oldest first' },
+      opened:  { label: 'Last opened',  fwd: 'Newest first',      rev: 'Oldest first' },
+      views:   { label: 'Most opened',  fwd: 'Most opened first', rev: 'Least opened first' },
+      title:   { label: 'Title (A–Z)',  fwd: 'A to Z',            rev: 'Z to A' },
+    };
     function compareNotes(a, b) {
       const top = (b.is_global - a.is_global) || (b.is_bookmarked - a.is_bookmarked);
       if (top) return top;
       let d;
-      if (prefs.sort === 'title') d = (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
+      const when = x => x ? Date.parse(x) : 0;
+      if (prefs.sort === 'opened') d = when(b.last_opened_at || b.created_at) - when(a.last_opened_at || a.created_at);
+      else if (prefs.sort === 'views') d = (b.view_count || 0) - (a.view_count || 0);
+      else if (prefs.sort === 'title') d = (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
       else if (prefs.sort === 'created') d = Date.parse(b.created_at) - Date.parse(a.created_at);
       else d = Date.parse(b.updated_at) - Date.parse(a.updated_at);
       if (prefs.reverse) d = -d;
@@ -1187,6 +1206,8 @@
       const res = await fetch(`/api/notes/${id}`);   // counts the view and fetches the latest copy
       if (!res.ok) return;
       const fresh = await hydrate(await res.json());
+      const own = notes.find(n => n.id === id);
+      if (own) { own.last_opened_at = fresh.last_opened_at; own.view_count = fresh.view_count; }   // used the next time the list is sorted
       const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_global, n.is_bookmarked, n.wallpaper || null, n._lock]);
       // Only swap in the server's copy if it differs and nothing has been typed or saved in the meantime.
       if (activeNote && activeNote.id === id && editSeq === seqAtOpen && sig(fresh) !== sig(activeNote)) showNote(fresh);
@@ -1354,6 +1375,9 @@
     function updateChrome() {
       const trashed = !!(activeNote && activeNote.deleted_at);
       const live = !!activeNote && !trashed && !selecting;
+      const ownOrder = currentSmartFolder === 'most_used' || currentSmartFolder === 'deleted';   // the server decides the order there
+      if ($('sort-menu').classList.contains('hidden')) renderSortMenu();
+      $('sort-btn').disabled = ownOrder; if (ownOrder) { closeSortMenu(); $('sort-btn').title = 'Top 20 Most Used and Recently Deleted use their own order'; }
       $('done-btn').classList.toggle('hidden', !selecting);
       $('more-wrap').classList.toggle('hidden', selecting);
       $('delete-btn').classList.toggle('hidden', !live); $('delete-btn').classList.toggle('flex', live);
@@ -1803,6 +1827,7 @@
     function renderSettings() {
       document.querySelectorAll('#sort-options input').forEach(r => { r.checked = r.value === prefs.sort; });
       $('sort-reverse').checked = prefs.reverse;
+      $('sort-reverse-text').textContent = 'Reverse the order (' + (SORT_META[prefs.sort] || SORT_META.edited).rev + ')';
       const sw = $('shortcuts-switch'), knob = sw.firstElementChild;
       sw.setAttribute('aria-checked', String(prefs.shortcuts));
       sw.className = 'relative w-10 h-6 rounded-full transition-colors shrink-0 ' + (prefs.shortcuts ? 'bg-amber-500' : 'bg-stone-300');
@@ -1817,8 +1842,26 @@
       ];
       $('shortcut-list').innerHTML = rows.map(([label, k]) => `<li class="flex items-center justify-between py-2 ${prefs.shortcuts ? '' : 'opacity-50'}"><span>${label}</span><span class="shrink-0 ml-3">${k}</span></li>`).join('');
     }
-    function setSort(v) { prefs.sort = v; savePrefs(); resortList(); }
-    function setReverse(on) { prefs.reverse = !!on; savePrefs(); resortList(); }
+    function setSort(v) { if (!SORT_META[v]) return; prefs.sort = v; savePrefs(); resortList(); renderSettings(); renderSortMenu(); }
+    function setReverse(on) { prefs.reverse = !!on; savePrefs(); resortList(); renderSettings(); renderSortMenu(); }
+
+    // The sort button beside the search box: the same choice as Settings → General, one click away.
+    function renderSortMenu() {
+      const meta = SORT_META[prefs.sort] || SORT_META.edited;
+      $('sort-btn').title = `Sort notes (${meta.label}${prefs.reverse ? ', reversed' : ''})`;
+      $('sort-menu').innerHTML = '<div class="px-3 pt-1 pb-1.5 text-xs font-semibold text-stone-500">Sort by</div>'
+        + SORTS.map(k => `<button type="button" role="menuitemradio" aria-checked="${prefs.sort === k}" data-sort="${k}" onclick="pickSort('${k}')" class="w-full flex items-center justify-between px-3 py-1.5 text-sm text-left hover:bg-stone-100 ${prefs.sort === k ? 'font-semibold text-stone-900' : 'text-stone-700'}"><span>${SORT_META[k].label}</span><span class="text-amber-500">${prefs.sort === k ? '✓' : ''}</span></button>`).join('')
+        + `<div class="my-1 border-t border-stone-200"></div><button type="button" id="sort-menu-reverse" role="menuitemcheckbox" aria-checked="${prefs.reverse}" onclick="setReverse(!prefs.reverse)" class="w-full flex items-center justify-between px-3 py-1.5 text-sm text-left hover:bg-stone-100 text-stone-700"><span>${prefs.reverse ? 'Reversed' : 'Reverse'} (${meta.rev})</span><span class="text-amber-500">${prefs.reverse ? '✓' : ''}</span></button>`;
+    }
+    function toggleSortMenu() {
+      if ($('sort-btn').disabled) return;
+      const open = $('sort-menu').classList.contains('hidden');
+      if (!open) { closeSortMenu(); return; }
+      renderSortMenu(); $('sort-menu').classList.remove('hidden'); $('sort-btn').setAttribute('aria-expanded', 'true');
+    }
+    function closeSortMenu() { $('sort-menu').classList.add('hidden'); $('sort-btn').setAttribute('aria-expanded', 'false'); }
+    function pickSort(k) { setSort(k); closeSortMenu(); }
+    document.addEventListener('click', e => { if (!e.target.closest('#sort-menu, #sort-btn')) closeSortMenu(); });
     function toggleShortcuts() { prefs.shortcuts = !prefs.shortcuts; savePrefs(); renderSettings(); }
     function resortList() { sortNotes(notes); renderNotesList(); }
     function setPwStatus(msg, kind) {

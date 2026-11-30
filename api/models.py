@@ -79,6 +79,7 @@ class Note(Base):
     bookmark_color = Column(String(30), nullable=True)  # e.g., "red", "yellow", "blue", "green"
     is_global = Column(Boolean, default=False, nullable=False)
     view_count = Column(Integer, default=0, nullable=False)
+    last_opened_at = Column(DateTime(timezone=True), nullable=True)   # when the note was last opened; NULL if never
 
     # Wallpaper for just this note: a preset name or "custom:<id>". NULL means "use the wallpaper of whatever folder it is viewed in".
     wallpaper = Column(String(64), nullable=True)

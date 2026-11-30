@@ -855,3 +855,33 @@ def test_todo_limit_can_be_changed_but_not_below_the_items_already_there(client)
     assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 2}).status_code == 422
     assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 51}).status_code == 422
     assert client.put(f"/api/notes/{n['id']}", json={"max_items_rule": 3}).status_code == 200
+
+
+def test_opening_a_note_records_when_without_counting_as_an_edit(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = _note(client, fid, "Opened")
+    assert n["last_opened_at"] is None
+    before = client.get("/api/notes?smart_folder=all").json()[0]
+    first = client.get(f"/api/notes/{n['id']}").json()
+    assert first["last_opened_at"] is not None and first["view_count"] == 1
+    assert first["updated_at"] == before["updated_at"]
+    second = client.get(f"/api/notes/{n['id']}").json()
+    assert second["last_opened_at"] >= first["last_opened_at"] and second["view_count"] == 2
+    assert client.get("/api/notes?smart_folder=all").json()[0]["last_opened_at"] == second["last_opened_at"]
+
+
+def test_opening_a_deleted_note_is_not_recorded(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = _note(client, fid, "Gone")
+    client.post("/api/notes/bulk", json={"ids": [n["id"]], "action": "delete"})
+    assert client.get(f"/api/notes/{n['id']}").json()["last_opened_at"] is None
+
+
+def test_the_last_opened_column_is_added_to_an_older_database():
+    old = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    init_schema(old)
+    with old.begin() as conn:
+        conn.execute(text("ALTER TABLE notes DROP COLUMN last_opened_at"))
+    assert "last_opened_at" not in {c["name"] for c in inspect(old).get_columns("notes")}
+    init_schema(old)
+    assert "last_opened_at" in {c["name"] for c in inspect(old).get_columns("notes")}

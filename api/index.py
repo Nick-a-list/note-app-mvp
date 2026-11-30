@@ -73,6 +73,8 @@ def upgrade_columns(bind) -> None:
     columns = {c["name"]: c for c in insp.get_columns("notes")}
     if "wallpaper" not in columns:
         _run_ddl(bind, "ALTER TABLE notes ADD COLUMN wallpaper VARCHAR(64)")
+    if "last_opened_at" not in columns:
+        _run_ddl(bind, "ALTER TABLE notes ADD COLUMN last_opened_at " + ("TIMESTAMP WITH TIME ZONE" if bind.dialect.name == "postgresql" else "DATETIME"))
     if "deleted_at" not in columns:
         _run_ddl(bind, "ALTER TABLE notes ADD COLUMN deleted_at " + ("TIMESTAMP WITH TIME ZONE" if bind.dialect.name == "postgresql" else "DATETIME"))
     # Titles are now stored encrypted, which makes them longer than the old 200-character limit (Postgres enforces it).
@@ -776,6 +778,7 @@ def get_note(
     note = _get_owned_note(db, note_id, user_id)
     if note.deleted_at is None:
         note.view_count += 1
+        note.last_opened_at = models.utc_now()
         flag_modified(note, "updated_at")   # looking at a note isn't an edit, so it must not move up the list
         db.commit()
         db.refresh(note)

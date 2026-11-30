@@ -127,6 +127,7 @@ class TodoItemAdd(BaseModel):
 class NoteResponse(NoteBase):
     id: int
     view_count: int
+    last_opened_at: Optional[datetime] = None
     deleted_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
