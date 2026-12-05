@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
@@ -885,3 +886,38 @@ def test_the_last_opened_column_is_added_to_an_older_database():
     assert "last_opened_at" not in {c["name"] for c in inspect(old).get_columns("notes")}
     init_schema(old)
     assert "last_opened_at" in {c["name"] for c in inspect(old).get_columns("notes")}
+
+
+def test_paper_layout_is_saved_validated_and_can_be_cleared(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    n = _note(client, fid, "Essay")
+    assert n["layout"] is None
+    good = '{"paper": true, "font": "times", "size": 12, "spacing": 2, "page": "letter"}'
+    saved = client.put(f"/api/notes/{n['id']}", json={"layout": good}).json()
+    assert json.loads(saved["layout"]) == {"paper": True, "font": "times", "size": 12, "spacing": 2, "page": "letter"}
+    assert client.get(f"/api/notes/{n['id']}").json()["layout"] == saved["layout"]
+    for bad in ['not json', '[1]', '{"paper": "yes"}', '{"font": "comic"}', '{"size": 99}', '{"size": 12.5}', '{"spacing": 3}', '{"page": "legal"}', '{"color": "red"}', '{"spacing": true}']:
+        assert client.put(f"/api/notes/{n['id']}", json={"layout": bad}).status_code == 422, bad
+    assert client.get(f"/api/notes/{n['id']}").json()["layout"] == saved["layout"]   # refused changes left it alone
+    cleared = client.put(f"/api/notes/{n['id']}", json={"layout": None}).json()
+    assert cleared["layout"] is None
+
+
+def test_layout_can_be_set_when_a_note_is_made_and_toggling_it_is_quiet(client):
+    fid = client.get("/api/folders").json()[0]["id"]
+    made = client.post("/api/notes", json={"folder_id": fid, "title": "P", "content": "x", "layout": '{"paper":true,"page":"a4"}'}).json()
+    assert json.loads(made["layout"]) == {"paper": True, "page": "a4"}
+    before = client.get("/api/notes?smart_folder=all").json()[0]["updated_at"]
+    after = client.put(f"/api/notes/{made['id']}?touch=false", json={"layout": '{"paper":false}'}).json()["updated_at"]
+    assert after == before
+    assert client.post("/api/notes", json={"folder_id": fid, "title": "bad", "layout": '{"size": 1}'}).status_code == 422
+
+
+def test_the_layout_column_is_added_to_an_older_database():
+    old = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    init_schema(old)
+    with old.begin() as conn:
+        conn.execute(text("ALTER TABLE notes DROP COLUMN layout"))
+    assert "layout" not in {c["name"] for c in inspect(old).get_columns("notes")}
+    init_schema(old)
+    assert "layout" in {c["name"] for c in inspect(old).get_columns("notes")}

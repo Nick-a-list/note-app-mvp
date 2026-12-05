@@ -73,6 +73,8 @@ def upgrade_columns(bind) -> None:
     columns = {c["name"]: c for c in insp.get_columns("notes")}
     if "wallpaper" not in columns:
         _run_ddl(bind, "ALTER TABLE notes ADD COLUMN wallpaper VARCHAR(64)")
+    if "layout" not in columns:
+        _run_ddl(bind, "ALTER TABLE notes ADD COLUMN layout VARCHAR(200)")
     if "last_opened_at" not in columns:
         _run_ddl(bind, "ALTER TABLE notes ADD COLUMN last_opened_at " + ("TIMESTAMP WITH TIME ZONE" if bind.dialect.name == "postgresql" else "DATETIME"))
     if "deleted_at" not in columns:

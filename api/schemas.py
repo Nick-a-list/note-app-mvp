@@ -1,9 +1,36 @@
+import json
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # A wallpaper is one of the built-in presets, or one of the user's uploads written as custom:<id>.
 WALLPAPER_PATTERN = r"^(default-paper|warm-grid|minimal-dots|pastel-clouds|lavender-dream|night-sky|custom:[0-9]{1,9})$"
+
+
+# Paper format settings for a note, kept as a small JSON string: {"paper": true, "font": "times", "size": 12, "spacing": 2, "page": "letter"}
+LAYOUT_RULES = {
+    "paper": lambda v: isinstance(v, bool),
+    "font": lambda v: v in ("times", "arial"),
+    "size": lambda v: isinstance(v, int) and not isinstance(v, bool) and 8 <= v <= 18,
+    "spacing": lambda v: v in (1, 1.5, 2) and not isinstance(v, bool),
+    "page": lambda v: v in ("letter", "a4"),
+}
+
+
+def clean_layout(value: Optional[str]) -> Optional[str]:
+    """Accept only known settings with known values; empty means 'no layout' (a normal note)."""
+    if value is None or value == "":
+        return None
+    try:
+        data = json.loads(value)
+    except ValueError:
+        raise ValueError("layout must be JSON")
+    if not isinstance(data, dict):
+        raise ValueError("layout must be an object")
+    for key, val in data.items():
+        if key not in LAYOUT_RULES or not LAYOUT_RULES[key](val):
+            raise ValueError(f"layout setting {key!r} is not allowed")
+    return json.dumps(data, sort_keys=True, separators=(",", ":")) if data else None
 
 
 # --- Auth Schemas ---
@@ -82,6 +109,7 @@ class NoteBase(BaseModel):
     content: str = Field(default="")
     note_type: str = Field(default="regular", pattern="^(regular|todo)$")
     wallpaper: Optional[str] = Field(None, max_length=64)
+    layout: Optional[str] = Field(None, max_length=200)
     todo_items: List[str] = Field(default_factory=list)
     max_items_rule: int = Field(default=10, ge=1, le=50)
     is_encrypted: bool = False
@@ -103,12 +131,18 @@ class NoteBase(BaseModel):
 class NoteCreate(NoteBase):
     wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)
 
+    @field_validator("layout")
+    @classmethod
+    def _layout(cls, v):
+        return clean_layout(v)
+
 
 class NoteUpdate(BaseModel):
     folder_id: Optional[int] = None
     title: Optional[str] = Field(None, max_length=3000)
     content: Optional[str] = None
     wallpaper: Optional[str] = Field(None, pattern=WALLPAPER_PATTERN)  # null = use the folder's
+    layout: Optional[str] = Field(None, max_length=200)  # paper format settings; null = a normal note
     note_type: Optional[str] = Field(None, pattern="^(regular|todo)$")
     todo_items: Optional[List[str]] = None
     max_items_rule: Optional[int] = Field(None, ge=1, le=50)
@@ -118,6 +152,11 @@ class NoteUpdate(BaseModel):
     is_bookmarked: Optional[bool] = None
     bookmark_color: Optional[str] = None
     is_global: Optional[bool] = None
+
+    @field_validator("layout")
+    @classmethod
+    def _layout(cls, v):
+        return clean_layout(v)
 
 
 class TodoItemAdd(BaseModel):

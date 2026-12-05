@@ -84,6 +84,9 @@ class Note(Base):
     # Wallpaper for just this note: a preset name or "custom:<id>". NULL means "use the wallpaper of whatever folder it is viewed in".
     wallpaper = Column(String(64), nullable=True)
 
+    # Paper format (page size, font, spacing) as a small JSON string; NULL means a normal note.
+    layout = Column(String(200), nullable=True)
+
     # Set when the note is moved to Recently Deleted. NULL means a normal note. Removed for good after 30 days.
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 

@@ -91,6 +91,51 @@
     .md-view a { color: #b45309; text-decoration: underline; }
     .md-view hr { border: 0; border-top: 1px solid #d6d3d1; margin: 1em 0; }
     .md-view del { color: #78716c; }
+    /* Printing / Save as PDF. Only #print-root is printed. The page margin is 0 so the browser has no room for its own
+       header and footer (date, address, page numbers); the 1 inch margins come from the table's spacer rows and padding. */
+    #print-root { display: none; }
+    @media print {
+      @page { size: letter; margin: 0; }
+      @page p_letter { size: letter; margin: 0; }
+      @page p_a4 { size: A4; margin: 0; }
+      html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      body > *:not(#print-root) { display: none !important; }
+      #print-root { display: block; }
+      .print-note { page: p_letter; break-before: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-note:first-child { break-before: auto; }
+      .print-note.a4 { page: p_a4; }
+      .pframe { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      .pframe td { padding: 0 1in; vertical-align: top; }
+      .pframe td.sp { height: 1in; padding: 0; }
+      .print-note .pbody { word-wrap: break-word; overflow-wrap: break-word; }
+      .print-note .ptitle { font-size: 1.6em; font-weight: 700; margin: 0 0 0.6em; }
+      .print-note .md-view h1, .print-note .md-view h2, .print-note .md-view h3, .print-note .md-view pre, .print-note .md-view blockquote { break-inside: avoid; }
+      .print-note .md-view h1, .print-note .md-view h2, .print-note .md-view h3 { break-after: avoid; }
+      .print-note .ptodo { list-style: none; padding: 0; margin: 0; }
+      .print-note .ptodo li { padding: 0.25em 0 0.25em 1.6em; position: relative; }
+      .print-note .ptodo li::before { content: ""; position: absolute; left: 0; top: 0.45em; width: 0.9em; height: 0.9em; border: 1.5px solid #57534e; border-radius: 2px; }
+    }
+    /* Paper format: the note is laid out as a sheet of paper (1 inch margins) so what you see is what prints. */
+    #editor-container.paper-on { max-width: 1100px !important; }
+    #editor-container.paper-on #content-card { flex: none; background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #editor-container.paper-on #md-bar { background: rgba(255,255,255,0.93); border: 1px solid #e7e5e4; border-radius: 0.75rem; margin-bottom: 0.75rem; }
+    #editor-container.paper-on #page-wrap { position: relative; display: block; flex: none; width: var(--pg-w); margin: 0 auto; background: #fff; box-sizing: border-box; padding: 96px; box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 10px 28px rgba(0,0,0,.12); transform-origin: top center; }
+    #editor-container.paper-on #note-content, #editor-container.paper-on #note-preview { display: block; width: 100%; padding: 0 !important; overflow: visible !important; font-family: var(--pg-font); font-size: var(--pg-size); line-height: var(--pg-lh); color: #1c1917; }
+    #editor-container.paper-on #note-content.hidden, #editor-container.paper-on #note-preview.hidden { display: none; }
+    #editor-container.paper-on #note-preview { height: auto; }
+    /* In paper format a blank line in the text is one whole line of paper, in the editor, the preview and the PDF alike. */
+    #editor-container.paper-on #note-preview p, .pbody.paper .md-view p { margin: 0 0 var(--pg-lh); }
+    #editor-container.paper-on #note-preview h1, .pbody.paper .md-view h1 { font-size: 1.5em; margin: 0 0 var(--pg-lh); }
+    #editor-container.paper-on #note-preview h2, .pbody.paper .md-view h2 { font-size: 1.25em; margin: 0 0 var(--pg-lh); }
+    #editor-container.paper-on #note-preview h3, .pbody.paper .md-view h3 { font-size: 1.1em; margin: 0 0 var(--pg-lh); }
+    #editor-container.paper-on #note-preview ul, #editor-container.paper-on #note-preview ol, .pbody.paper .md-view ul, .pbody.paper .md-view ol { margin: 0 0 var(--pg-lh) 1.5em; }
+    #editor-container.paper-on #note-preview li, .pbody.paper .md-view li { margin: 0; }
+    #editor-container.paper-on #note-preview > :last-child, .pbody.paper .md-view > :last-child { margin-bottom: 0; }
+    .pbody .md-view { line-height: inherit; color: inherit; }
+    .page-mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #d6d3d1; pointer-events: none; }
+    .page-mark span { position: absolute; right: 8px; top: 3px; font: 10px/1 system-ui, sans-serif; color: #a8a29e; }
+    #paper-btn.on { background: #fef3c7; border-color: #fbbf24; }
+    mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 0.12em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; background: #f5f5f4; border: 1px solid #d6d3d1; border-bottom-width: 2px; border-radius: 5px; padding: 0.05rem 0.35rem; color: #44403c; }
     /* The folders column and the notes column slide shut from the right edge and open again towards the right.
        Their contents keep a fixed width, so nothing re-wraps while the width animates. */
@@ -113,7 +158,7 @@
         <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password" required minlength="1" maxlength="128" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-amber-500" />
         <div id="auth-hint" class="hidden space-y-2">
           <p class="text-xs text-stone-500 leading-relaxed">3–30 letters, numbers, or underscores. Password: at least 8 characters.</p>
-          <div id="auth-warning" role="note" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 leading-relaxed"><strong class="font-semibold">There is no password reset.</strong> Your password also encrypts your notes, and nobody else has the key. If you forget it, your notes cannot be recovered. Keep it somewhere safe, and download a backup now and then (Settings → Account).</div>
+          <div id="auth-warning" role="note" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 leading-relaxed"><strong class="font-semibold">There is no password reset.</strong> Your password also encrypts your notes, and nobody else has the key. If you forget it, your notes cannot be recovered. Keep it somewhere safe, and download a backup now and then (Settings → Backup).</div>
         </div>
         <p id="auth-error" class="text-sm text-rose-600 min-h-[1.25rem]"></p>
         <button id="auth-submit" type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Log in</button>
@@ -216,6 +261,7 @@
           <div id="more-menu" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-30 text-sm" role="menu">
             <button id="menu-move" onclick="menuAction('move')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Move to…</span></button>
             <button id="menu-duplicate" onclick="menuAction('duplicate')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Duplicate</span></button>
+            <button id="menu-pdf" onclick="menuAction('pdf')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Download as PDF</span></button>
             <button id="menu-bookmark" onclick="menuAction('bookmark')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Bookmark</span><span id="menu-bookmark-check" class="text-amber-600 font-semibold"></span></button>
             <button id="menu-global" onclick="menuAction('global')" role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span>Global</span><span id="menu-global-check" class="text-amber-600 font-semibold"></span></button>
             <div class="my-1.5 border-t border-stone-200"></div>
@@ -255,25 +301,43 @@
           <span id="save-status" class="text-emerald-600 font-medium"></span>
         </div>
         <input id="note-title" type="text" maxlength="200" placeholder="Note Title..." oninput="debouncedSave()" class="w-full text-2xl font-bold bg-transparent focus:outline-none text-stone-900 disabled:text-stone-400" />
+        <p id="paper-title-hint" class="hidden mt-1 text-xs text-stone-500">Paper format: this title becomes the PDF's file name and is not printed on the page.</p>
       </div>
       <div id="lock-banner" class="hidden mb-3 items-center justify-between gap-3 bg-amber-50/95 border border-amber-200 text-amber-900 text-sm rounded-xl px-4 py-3">
         <span id="lock-message"></span>
         <button id="lock-unlock-btn" onclick="unlockLegacyNote()" class="shrink-0 px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg">Unlock</button>
       </div>
-      <div id="content-card" class="flex-1 min-h-0 flex flex-col bg-white/90 backdrop-blur-sm rounded-xl border border-stone-200/80 shadow-sm">
+      <div id="content-card" class="relative flex-1 min-h-0 flex flex-col bg-white/90 backdrop-blur-sm rounded-xl border border-stone-200/80 shadow-sm">
         <div id="md-bar" class="flex items-center gap-0.5 px-2.5 py-1.5 border-b border-stone-200/80">
           <button id="md-bold" onclick="mdWrap('**', '**', 'bold text')" aria-label="Bold" title="Bold (Ctrl+B)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><b>B</b></button>
           <button id="md-italic" onclick="mdWrap('*', '*', 'italic text')" aria-label="Italic" title="Italic (Ctrl+I)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><i class="font-serif">I</i></button>
+          <button id="md-highlight" onclick="mdWrap('==', '==', 'highlighted text')" aria-label="Highlight" title="Highlight" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span class="px-1 rounded-sm bg-amber-200 text-stone-800 text-xs font-semibold">ab</span></button>
           <button id="md-heading" onclick="mdLines('heading')" aria-label="Heading" title="Heading (click again for a smaller one)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span class="font-semibold">H</span></button>
           <button id="md-bullet" onclick="mdLines('bullet')" aria-label="Bulleted list" title="Bulleted list" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed">&bull;&thinsp;&ndash;</button>
           <button id="md-check" onclick="mdLines('check')" aria-label="Checklist" title="Checklist" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path d="M7 10.2l2.2 2.2L13.2 7.6"/></svg></button>
           <button id="md-quote" onclick="mdLines('quote')" aria-label="Quote" title="Quote" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5v9M8 7.5h8M8 10h8M8 12.5h5"/></svg></button>
           <button id="md-code" onclick="mdCode()" aria-label="Code" title="Code" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed"><span class="font-mono text-xs">&lt;/&gt;</span></button>
           <button id="md-link" onclick="mdLink()" aria-label="Link" title="Link (Ctrl+K)" type="button" onmousedown="event.preventDefault()" class="md-btn h-7 min-w-[1.75rem] px-1.5 rounded hover:bg-stone-200/70 text-stone-600 text-sm disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed">Link</button>
-          <button id="md-toggle" type="button" onclick="togglePreview()" aria-pressed="false" title="Switch between editing and the formatted view (Alt+P)" class="ml-auto h-7 px-3 rounded text-xs font-semibold border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-40">Preview</button>
+          <button id="paper-btn" type="button" onclick="togglePaperPop()" aria-haspopup="dialog" aria-expanded="false" title="Page setup: paper format for printing and PDF" class="md-btn ml-auto h-7 px-2.5 rounded text-xs font-semibold border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"><svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5h6l3.5 3.5v11a1 1 0 01-1 1h-8.5a1 1 0 01-1-1v-13.5a1 1 0 011-1z"/><path d="M11.5 2.5V6H15"/></svg>Page</button>
+          <button id="md-toggle" type="button" onclick="togglePreview()" aria-pressed="false" title="Switch between editing and the formatted view (Alt+P)" class="ml-2 h-7 px-3 rounded text-xs font-semibold border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-40">Preview</button>
         </div>
-        <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave()" class="flex-1 min-h-0 w-full bg-transparent p-4 focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
-        <div id="note-preview" class="hidden flex-1 min-h-0 overflow-y-auto thin-scroll p-4 md-view" tabindex="0"></div>
+        <div id="paper-pop" role="dialog" aria-label="Page setup" class="hidden absolute right-2 top-11 w-72 bg-white border border-stone-200 rounded-xl shadow-lg p-4 z-30 text-sm text-stone-700">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-stone-900">Paper format</span>
+            <button id="paper-switch" type="button" role="switch" aria-checked="false" aria-label="Paper format" onclick="setLayout({ paper: !paperOn(activeNote) })" class="relative w-10 h-6 rounded-full transition-colors shrink-0 bg-stone-300"><span class="absolute left-1 top-1 w-4 h-4 bg-white rounded-full shadow transition-transform"></span></button>
+          </label>
+          <div id="paper-options" class="mt-3 space-y-2.5">
+            <label class="flex items-center justify-between gap-3"><span>Font</span><select id="paper-font" onchange="setLayout({ font: this.value })" class="w-40 px-2 py-1 border border-stone-200 rounded-lg bg-white"><option value="times">Times New Roman</option><option value="arial">Arial</option></select></label>
+            <label class="flex items-center justify-between gap-3"><span>Size</span><select id="paper-size" onchange="setLayout({ size: Number(this.value) })" class="w-40 px-2 py-1 border border-stone-200 rounded-lg bg-white"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12">12 pt</option><option value="13">13 pt</option><option value="14">14 pt</option></select></label>
+            <label class="flex items-center justify-between gap-3"><span>Line spacing</span><select id="paper-spacing" onchange="setLayout({ spacing: Number(this.value) })" class="w-40 px-2 py-1 border border-stone-200 rounded-lg bg-white"><option value="1">Single</option><option value="1.5">1.5</option><option value="2">Double</option></select></label>
+            <label class="flex items-center justify-between gap-3"><span>Paper size</span><select id="paper-page" onchange="setLayout({ page: this.value })" class="w-40 px-2 py-1 border border-stone-200 rounded-lg bg-white"><option value="letter">Letter (8.5 × 11 in)</option><option value="a4">A4 (210 × 297 mm)</option></select></label>
+          </div>
+          <p class="mt-3 text-xs text-stone-500 leading-relaxed">Margins are 1 inch. The title is used as the PDF's file name and is not printed on the page, so you can start with your own heading. Dashed lines show roughly where pages end.</p>
+        </div>
+        <div id="page-wrap" class="flex-1 min-h-0 flex flex-col">
+          <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave(); layoutPaper()" class="flex-1 min-h-0 w-full bg-transparent p-4 focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
+          <div id="note-preview" class="hidden flex-1 min-h-0 overflow-y-auto thin-scroll p-4 md-view" tabindex="0"></div>
+        </div>
       </div>
 
       <div id="todo-container" class="hidden flex-1 flex flex-col bg-white/90 backdrop-blur-sm p-5 rounded-xl border border-stone-200 shadow-sm">
@@ -323,6 +387,28 @@
     </div>
   </div>
 
+  <!-- Print view: built just before printing, never shown on screen -->
+  <div id="print-root" aria-hidden="true"></div>
+
+  <!-- Before the browser's print window opens -->
+  <div id="print-hint-modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closePrintHint(false)">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" role="dialog" aria-modal="true" aria-labelledby="print-hint-title">
+      <h3 id="print-hint-title" class="text-lg font-semibold text-stone-900">Save as PDF</h3>
+      <p class="mt-2 text-sm text-stone-600 leading-relaxed">Your browser's print window is about to open.</p>
+      <ul class="mt-2 text-sm text-stone-600 leading-relaxed list-disc pl-5 space-y-1">
+        <li>Choose <strong>Save as PDF</strong> as the destination.</li>
+        <li>If you see a date or web address in the page margins, turn off <strong>Headers and footers</strong> in the print window.</li>
+        <li id="print-hint-multi" class="hidden">All the notes you picked go into <strong>one PDF</strong>, each starting on a new page.</li>
+        <li>The file is named after the note's title.</li>
+      </ul>
+      <label class="mt-4 flex items-center gap-2 text-xs text-stone-500 cursor-pointer"><input id="print-hint-skip" type="checkbox" class="accent-amber-500"> Don't show this again</label>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" onclick="closePrintHint(false)" class="px-4 py-2 text-sm font-medium rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200">Cancel</button>
+        <button id="print-hint-ok" type="button" onclick="closePrintHint(true)" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Undo bar -->
   <div id="undo-bar" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 items-center gap-4 bg-stone-900 text-white text-sm rounded-lg shadow-xl pl-4 pr-2 py-2">
     <span id="undo-text"></span>
@@ -351,6 +437,7 @@
         <button role="tab" id="tabbtn-general" data-tab="general" onclick="showTab('general')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">General</button>
         <button role="tab" id="tabbtn-shortcuts" data-tab="shortcuts" onclick="showTab('shortcuts')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Shortcuts</button>
         <button role="tab" id="tabbtn-guide" data-tab="guide" onclick="showTab('guide')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Guide</button>
+        <button role="tab" id="tabbtn-backup" data-tab="backup" onclick="showTab('backup')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Backup</button>
         <button role="tab" id="tabbtn-account" data-tab="account" onclick="showTab('account')" class="px-3 py-2 text-sm font-medium -mb-px border-b-2">Account</button>
       </div>
 
@@ -402,12 +489,20 @@
         </section>
         <section>
           <h4 class="font-semibold text-stone-900">Formatting with Markdown</h4>
-          <p class="mt-1">Notes are plain text. Type Markdown or use the formatting bar, then press <strong>Preview</strong> to see it.</p>
+          <p class="mt-1">Notes are plain text. Type Markdown or use the formatting bar, then press <strong>Preview</strong> to see it. The yellow <strong>ab</strong> button highlights text.</p>
           <div class="mt-2 rounded-lg bg-stone-50 border border-stone-200 px-3 py-2 font-mono text-xs leading-6 text-stone-700 whitespace-pre-wrap"># Heading
-**bold**  *italic*  ~~strike~~  `code`
+**bold**  *italic*  ~~strike~~  ==highlight==  `code`
 - bullet        1. numbered
 - [ ] checkbox  > quote
 [link text](https://example.com)</div>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">PDFs and paper format</h4>
+          <ul class="list-disc pl-5 mt-1 space-y-1">
+            <li>Open a note's <strong>⋯</strong> menu and choose <strong>Download as PDF</strong>, or select several notes and press <strong>PDF</strong>. Your browser's print window opens: choose <strong>Save as PDF</strong>. If it shows a date or web address in the margins, turn off <strong>Headers and footers</strong>.</li>
+            <li>Several notes go into <strong>one PDF</strong>, each starting on a new page. The file is named after the note's title.</li>
+            <li>The <strong>Page</strong> button above the text turns a note into a sheet of paper (Letter or A4, 1 inch margins, font, size and line spacing of your choice) for assignments. In paper format the title is only the file name, so the page starts with your own text. Dashed lines show roughly where pages end.</li>
+          </ul>
         </section>
         <section>
           <h4 class="font-semibold text-stone-900">Deleting and recovering</h4>
@@ -419,22 +514,34 @@
         </section>
         <section class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
           <h4 class="font-semibold">Your password and your privacy</h4>
-          <p class="mt-1">Your notes are encrypted in your browser before they are saved, using a key made from your password. That means nobody, including whoever runs this app, can read them. It also means <strong>there is no password reset</strong>: if you forget your password, your notes cannot be recovered. Download a backup from <button type="button" onclick="showTab('account')" class="underline font-medium">Settings → Account</button> every so often.</p>
+          <p class="mt-1">Your notes are encrypted in your browser before they are saved, using a key made from your password. That means nobody, including whoever runs this app, can read them. It also means <strong>there is no password reset</strong>: if you forget your password, your notes cannot be recovered. Download a backup from <button type="button" onclick="showTab('backup')" class="underline font-medium">Settings → Backup</button> every so often.</p>
         </section>
         <p class="text-xs text-stone-500"><button type="button" id="welcome-again" onclick="showWelcome()" class="underline hover:text-stone-800">Show the welcome message again</button></p>
       </div>
 
-      <div id="tab-account" role="tabpanel" class="hidden">
-      <section class="px-6 pb-5">
-        <h4 class="text-sm font-semibold text-stone-800">Back up your notes</h4>
-        <p class="text-xs text-stone-500 mt-1 mb-3 leading-relaxed">Download everything you have written, including Recently Deleted. Your notes are decrypted here in your browser, so the file is readable by anything; keep it somewhere safe.</p>
-        <div class="flex flex-wrap gap-2">
+      <div id="tab-backup" role="tabpanel" class="hidden px-6 pb-6">
+        <h4 class="text-sm font-semibold text-stone-800">Back up or print your notes</h4>
+        <p class="text-xs text-stone-500 mt-1 leading-relaxed">Pick the notes you want. They are decrypted here in your browser, so the files can be read by anything: keep them somewhere safe.</p>
+        <div class="mt-3 flex items-center gap-2">
+          <label for="backup-folder" class="text-xs font-medium text-stone-600 shrink-0">Notes from</label>
+          <select id="backup-folder" onchange="backupFolderChanged()" class="flex-1 min-w-0 px-2 py-1.5 text-sm border border-stone-200 rounded-lg bg-white focus:outline-none focus:border-amber-500"></select>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between">
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input id="backup-all" type="checkbox" onchange="backupToggleAll(this.checked)" class="accent-amber-500"> Select all</label>
+          <span id="backup-count" class="text-xs text-stone-500" aria-live="polite"></span>
+        </div>
+        <ul id="backup-list" class="mt-1.5 max-h-52 overflow-y-auto thin-scroll border border-stone-200 rounded-lg divide-y divide-stone-100"></ul>
+        <div class="mt-3 flex flex-wrap gap-2">
           <button id="export-zip-btn" onclick="exportNotes('zip')" class="px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-50">Markdown files (.zip)</button>
           <button id="export-json-btn" onclick="exportNotes('json')" class="px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-50">JSON file</button>
+          <button id="export-pdf-btn" onclick="exportNotes('pdf')" class="px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-50">PDF</button>
         </div>
         <p id="export-status" class="text-xs mt-2 min-h-[1rem] text-stone-500" role="status"></p>
-      </section>
-      <section class="px-6 pt-5 pb-6 border-t border-stone-200">
+        <p class="text-xs text-stone-500 mt-1 leading-relaxed">PDF puts every note you picked into one file, each starting on a new page.</p>
+      </div>
+
+      <div id="tab-account" role="tabpanel" class="hidden">
+      <section class="px-6 pb-6">
         <h4 class="text-sm font-semibold text-stone-800">Change password</h4>
         <p class="text-xs text-stone-500 mt-1 mb-3 leading-relaxed">Your password protects your notes, so they are all re-encrypted in this browser with the new one and saved at once. Other devices are signed out. If you forget the new password your notes cannot be recovered.</p>
         <form id="pw-form" onsubmit="changePassword(event)" class="space-y-2.5">
@@ -654,7 +761,7 @@
       $('welcome-modal').classList.add('hidden'); $('welcome-modal').classList.remove('flex'); hideUndo(); armedTodo = null;
       selecting = false; selectedIds = new Set(); menuOpenId = null;
       viewWallpapers = {}; wallpapers = []; wallpapersLoaded = false; migrationChecked = false;
-      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeSettings();
+      closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); pwBusy = exportBusy = false; closeSettings(); $('print-root').innerHTML = ''; closePrintHint(false);
       $('search-input').value = '';
       $('sync-note').textContent = '';
       updateChrome();
@@ -931,7 +1038,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { dismissWelcome(); closeSortMenu(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePrintHint(false); dismissWelcome(); closeSortMenu(); closePaperPop(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -1123,7 +1230,7 @@
         .replace(/^\s*>\s?/gm, '')
         .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
         .replace(/!?\[([^\]]*)\]\(([^)]*)\)/g, '$1')
-        .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/(\*\*|__|~~|==|`)/g, '')
         .replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\s|$|[.,;:!?])/g, '$1$2')
         .replace(/\s+/g, ' ').trim();
     }
@@ -1208,7 +1315,7 @@
       const fresh = await hydrate(await res.json());
       const own = notes.find(n => n.id === id);
       if (own) { own.last_opened_at = fresh.last_opened_at; own.view_count = fresh.view_count; }   // used the next time the list is sorted
-      const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_global, n.is_bookmarked, n.wallpaper || null, n._lock]);
+      const sig = n => JSON.stringify([n.title, n.content, n.todo_items, n.is_global, n.is_bookmarked, n.wallpaper || null, n.layout || null, n._lock]);
       // Only swap in the server's copy if it differs and nothing has been typed or saved in the meantime.
       if (activeNote && activeNote.id === id && editSeq === seqAtOpen && sig(fresh) !== sig(activeNote)) showNote(fresh);
     }
@@ -1263,7 +1370,7 @@
       if (!res.ok) { if (activeNote && activeNote.id === id) status.textContent = 'Save failed. Check your connection.'; return; }
       const saved = await res.json();
       const current = activeNote && activeNote.id === id ? activeNote : note;
-      const readable = { ...saved, title: titleText, content: isRegular ? contentText : current.content, todo_items: current.todo_items, is_global: current.is_global, is_bookmarked: current.is_bookmarked, wallpaper: current.wallpaper ?? saved.wallpaper, _lock: note._lock, _needsSeal: false };
+      const readable = { ...saved, layout: current.layout !== undefined ? current.layout : saved.layout, title: titleText, content: isRegular ? contentText : current.content, todo_items: current.todo_items, is_global: current.is_global, is_bookmarked: current.is_bookmarked, wallpaper: current.wallpaper ?? saved.wallpaper, _lock: note._lock, _needsSeal: false };
       if (activeNote && activeNote.id === id) {
         Object.assign(activeNote, { title: titleText, content: readable.content, updated_at: saved.updated_at, _needsSeal: false });
         if (seq === editSeq) status.textContent = 'Saved ✓';   // not if more typing happened while this was saving
@@ -1383,6 +1490,7 @@
       $('delete-btn').classList.toggle('hidden', !live); $('delete-btn').classList.toggle('flex', live);
       for (const id of ['menu-move', 'menu-bookmark', 'menu-global']) $(id).disabled = !live;
       $('menu-duplicate').disabled = !live || !!activeNote._lock;
+      $('menu-pdf').disabled = !activeNote || !!activeNote._lock || selecting;
       $('menu-bookmark-check').textContent = live && activeNote.is_bookmarked ? '✓' : '';
       $('menu-global-check').textContent = live && activeNote.is_global ? '✓' : '';
       $('create-btns').classList.toggle('hidden', isTrash() || selecting);
@@ -1424,6 +1532,7 @@
     async function menuAction(act) {
       closeMoreMenu();
       if (act === 'select') { enterSelectMode(); return; }
+      if (act === 'pdf') { await printActive(); return; }
       const n = activeNote;
       if (!n || n.deleted_at) return;
       if (act === 'move') openMoveModal([n.id]);
@@ -1483,12 +1592,14 @@
         : (n ? 'Choose what to do with them.' : 'Tick the notes you want to change on the left.');
       const btn = (label, onclick, disabled, extra = '') => `<button onclick="${onclick}" ${disabled ? 'disabled' : ''} class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-sm font-medium disabled:opacity-40 disabled:hover:bg-stone-100 disabled:cursor-not-allowed ${extra}">${label}</button>`;
       if (trash) {
-        $('bulk-buttons').innerHTML = btn(n ? 'Recover' : 'Recover All', "bulkAct('recover')", !total)
+        $('bulk-buttons').innerHTML = btn('PDF', 'bulkPdf()', !n)
+          + btn(n ? 'Recover' : 'Recover All', "bulkAct('recover')", !total)
           + btn(TRASH_ICON + (n ? 'Delete Permanently' : 'Delete All'), "bulkAct('purge')", !total, 'text-rose-600');
       } else {
         const allBm = n > 0 && sel.every(x => x.is_bookmarked), allGl = n > 0 && sel.every(x => x.is_global);
         $('bulk-buttons').innerHTML = btn('Move to…', 'bulkMove()', !n)
           + btn('Duplicate', 'bulkDuplicate()', !n)
+          + btn('PDF', 'bulkPdf()', !n)
           + btn(allBm ? 'Remove Bookmark' : 'Bookmark', `bulkAct('${allBm ? 'unbookmark' : 'bookmark'}')`, !n)
           + btn(allGl ? 'Remove Global' : 'Global', `bulkAct('${allGl ? 'unglobal' : 'global'}')`, !n)
           + btn(TRASH_ICON + 'Delete', "bulkAct('delete')", !n, 'text-rose-600');
@@ -1609,6 +1720,7 @@
         const body = { folder_id: currentFolderId || n.folder_id, title: await seal(title), note_type: n.note_type, max_items_rule: n.max_items_rule || 10, todo_items: await Promise.all((n.todo_items || []).map(seal)) };
         if (n.note_type === 'regular') body.content = await seal(n.content || '');
         if (n.wallpaper) body.wallpaper = n.wallpaper;
+        if (n.layout) body.layout = n.layout;
         const res = await postJson('/api/notes', body);
         if (!res.ok) { const e = await res.json().catch(() => ({})); alert(typeof e.detail === 'string' ? e.detail : 'Could not duplicate that note.'); break; }
         made.push({ ...(await res.json()), title, content: n.note_type === 'regular' ? (n.content || '') : '', todo_items: [...(n.todo_items || [])], _lock: null, _needsSeal: false });
@@ -1633,7 +1745,8 @@
         .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?=[^\w]|$)/g, '$1<strong>$2</strong>')
         .replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<em>$1</em>')
         .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?=[^\w]|$)/g, '$1<em>$2</em>')
-        .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>');
+        .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>')
+        .replace(/==(?=[^\s=])([^=\n]*?[^\s=])==/g, '<mark>$1</mark>');
       const inline = raw => {
         const codes = [], links = [];
         let t = raw.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
@@ -1688,6 +1801,133 @@
     const canEditText = () => !!activeNote && activeNote.note_type === 'regular' && !activeNote._lock && !activeNote.deleted_at && previewId !== activeNote.id;
 
     // Shows either the editor or the formatted text, and keeps the formatting bar in step.
+    // ---- Download as PDF (the browser's own "Save as PDF", so text stays real text and any language works) ----
+    function printable(n) { return n && !n._lock; }
+    async function printActive() {
+      const n = activeNote;
+      if (!n || n._lock) return;
+      await flushPendingSave();
+      await printNotes([{ ...activeNote, content: $('note-content').value, title: $('note-title').value }]);
+    }
+    async function bulkPdf() {
+      const list = selectedList().filter(printable);
+      if (!list.length) { alert(selectedList().length ? 'Locked notes cannot be turned into a PDF.' : 'Pick at least one note first.'); return; }
+      await printNotes(list);
+    }
+    function showPrintHint(many) {
+      return new Promise(resolve => {
+        printHintDone = resolve;
+        $('print-hint-multi').classList.toggle('hidden', !many);
+        $('print-hint-modal').classList.remove('hidden'); $('print-hint-modal').classList.add('flex');
+        $('print-hint-ok').focus();
+      });
+    }
+    let printHintDone = null;
+    function closePrintHint(ok) {
+      if (!printHintDone) return;
+      if (ok && $('print-hint-skip').checked) { try { localStorage.setItem('notes_print_hint_off', '1'); } catch {} }
+      $('print-hint-modal').classList.add('hidden'); $('print-hint-modal').classList.remove('flex');
+      const done = printHintDone; printHintDone = null; done(ok);
+    }
+    function printTitle(list) { return list.length === 1 ? (String(list[0].title || '').trim() || 'Untitled') : `Notes (${list.length})`; }
+    function buildPrintRoot(list) {
+      const root = $('print-root'); root.innerHTML = '';
+      list.forEach(n => {
+        const L = layoutOf(n), paper = n.note_type === 'regular' && L.paper === true, g = paperGeometry(L);
+        const sec = document.createElement('section'); sec.className = 'print-note' + (paper && L.page === 'a4' ? ' a4' : '');
+        const style = paper
+          ? `font-family:${FONT_CSS[L.font] || FONT_CSS.times};font-size:${g.px}px;line-height:${g.lh}px;color:#000`
+          : `font-family:Arial,Helvetica,'Liberation Sans',sans-serif;font-size:14.67px;line-height:1.5;color:#000`;
+        let inner = '';
+        if (n.note_type === 'todo') inner = '<ul class="ptodo">' + (n.todo_items || []).map(t => `<li>${esc(t)}</li>`).join('') + '</ul>' + ((n.todo_items || []).length ? '' : '<p>(No items)</p>');
+        else inner = `<div class="md-view">${renderMarkdown(n.content || '', true)}</div>`;
+        const title = paper ? '' : `<h1 class="ptitle">${esc(String(n.title || '').trim() || 'Untitled')}</h1>`;
+        sec.innerHTML = `<table class="pframe"><thead><tr><td class="sp"></td></tr></thead><tfoot><tr><td class="sp"></td></tr></tfoot><tbody><tr><td><div class="pbody${paper ? ' paper' : ''}" style="${style};--pg-lh:${g.lh}px">${title}${inner}</div></td></tr></tbody></table>`;
+        root.appendChild(sec);
+      });
+    }
+    let printing = false;
+    async function printNotes(list) {
+      if (printing || !list.length) return;
+      printing = true;
+      try {
+        let skip = false; try { skip = localStorage.getItem('notes_print_hint_off') === '1'; } catch {}
+        if (!skip && !(await showPrintHint(list.length > 1))) return;
+        buildPrintRoot(list);
+        const oldTitle = document.title; document.title = printTitle(list);
+        const restore = () => { document.title = oldTitle; window.removeEventListener('afterprint', restore); };
+        window.addEventListener('afterprint', restore); setTimeout(restore, 60000);
+        await sleep(60);   // let the print view lay out first
+        window.print();
+      } finally { printing = false; }
+    }
+
+    // ---- Paper format ----
+    const PAPER_DEFAULT = { paper: false, font: 'times', size: 12, spacing: 1, page: 'letter' };
+    const PAGE_PX = { letter: { w: 816, h: 1056 }, a4: { w: 794, h: 1123 } };
+    const FONT_CSS = { times: "'Times New Roman', Times, 'Liberation Serif', serif", arial: "Arial, Helvetica, 'Liberation Sans', sans-serif" };
+    const SPACING_FACTOR = { 1: 1.15, 1.5: 1.5, 2: 2 };
+    function layoutOf(n) { let L = {}; try { L = JSON.parse((n && n.layout) || '{}') || {}; } catch {} return { ...PAPER_DEFAULT, ...L }; }
+    function paperOn(n) { return !!n && n.note_type === 'regular' && layoutOf(n).paper === true; }
+    function paperGeometry(L) {
+      const pg = PAGE_PX[L.page] || PAGE_PX.letter, px = L.size * 4 / 3, lh = Math.round(px * (SPACING_FACTOR[L.spacing] || 1.15));
+      const lines = Math.max(1, Math.floor((pg.h - 192) / lh));
+      return { w: pg.w, h: pg.h, px, lh, lines, pageH: lines * lh };
+    }
+    function applyLayout() {
+      const n = activeNote, on = paperOn(n), ed = $('editor-container');
+      ed.classList.toggle('paper-on', on);
+      $('paper-btn').classList.toggle('on', on);
+      $('paper-title-hint').classList.toggle('hidden', !on);
+      if (on) {
+        const L = layoutOf(n), g = paperGeometry(L);
+        ed.style.setProperty('--pg-w', g.w + 'px'); ed.style.setProperty('--pg-font', FONT_CSS[L.font] || FONT_CSS.times);
+        ed.style.setProperty('--pg-size', g.px + 'px'); ed.style.setProperty('--pg-lh', g.lh + 'px');
+      }
+      layoutPaper(); renderPaperPop();
+    }
+    // Size the sheet to whole pages, draw the page-end lines, and shrink the whole sheet (never rewrap it) if the window is narrower than paper.
+    function layoutPaper() {
+      const ta = $('note-content'), pv = $('note-preview'), wrap = $('page-wrap');
+      wrap.querySelectorAll('.page-mark').forEach(m => m.remove());
+      if (!paperOn(activeNote)) { ta.style.height = ''; pv.style.minHeight = ''; wrap.style.zoom = ''; return; }
+      const g = paperGeometry(layoutOf(activeNote)), previewing = !pv.classList.contains('hidden');
+      wrap.style.zoom = String(Math.min(1, Math.max(0.3, ($('editor-container').clientWidth - 64) / g.w)));
+      let h;
+      if (previewing) { pv.style.minHeight = ''; h = pv.offsetHeight; } else { ta.style.height = 'auto'; h = ta.scrollHeight; }
+      const pages = Math.max(1, Math.ceil(h / g.pageH - 0.001));
+      if (previewing) pv.style.minHeight = pages * g.pageH + 'px'; else ta.style.height = pages * g.pageH + 'px';
+      for (let k = 1; k < pages; k++) {
+        const m = document.createElement('div'); m.className = 'page-mark'; m.style.top = (96 + k * g.pageH) + 'px';
+        m.innerHTML = `<span>Page ${k + 1}</span>`; wrap.appendChild(m);
+      }
+    }
+    new ResizeObserver(() => { if (paperOn(activeNote)) layoutPaper(); }).observe($('editor-container'));
+    function renderPaperPop() {
+      const n = activeNote, L = layoutOf(n), on = paperOn(n), sw = $('paper-switch');
+      sw.setAttribute('aria-checked', String(on)); sw.className = 'relative w-10 h-6 rounded-full transition-colors shrink-0 ' + (on ? 'bg-amber-500' : 'bg-stone-300');
+      sw.firstElementChild.style.transform = on ? 'translateX(1rem)' : 'translateX(0)';
+      $('paper-options').classList.toggle('hidden', !on);
+      $('paper-font').value = L.font; $('paper-size').value = String(L.size); $('paper-spacing').value = String(L.spacing); $('paper-page').value = L.page;
+    }
+    function togglePaperPop() {
+      const pop = $('paper-pop'), open = pop.classList.contains('hidden');
+      if (open && $('paper-btn').disabled) return;
+      pop.classList.toggle('hidden', !open); $('paper-btn').setAttribute('aria-expanded', String(open));
+      if (open) renderPaperPop();
+    }
+    function closePaperPop() { $('paper-pop').classList.add('hidden'); $('paper-btn').setAttribute('aria-expanded', 'false'); }
+    document.addEventListener('click', e => { if (!e.target.closest('#paper-pop, #paper-btn')) closePaperPop(); });
+    async function setLayout(patch) {
+      const n = activeNote;
+      if (!n || n.deleted_at || n._lock || n.note_type !== 'regular') return;
+      n.layout = JSON.stringify({ ...layoutOf(n), ...patch });
+      const own = notes.find(x => x.id === n.id); if (own) own.layout = n.layout;
+      applyLayout();
+      const res = await fetch(`/api/notes/${n.id}?touch=false`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ layout: n.layout }) });
+      if (!res.ok) alert('Could not save the page setup. Please try again.');
+    }
+
     function syncEditorMode() {
       const n = activeNote, regular = !!n && n.note_type === 'regular' && !n._lock, previewing = regular && previewId === n.id;
       $('note-content').classList.toggle('hidden', previewing);
@@ -1697,6 +1937,9 @@
       document.querySelectorAll('.md-btn').forEach(b => { b.disabled = !editable; });
       const t = $('md-toggle');
       t.disabled = !regular; t.textContent = previewing ? 'Edit' : 'Preview'; t.setAttribute('aria-pressed', String(previewing));
+      $('paper-btn').disabled = !(regular && !n.deleted_at);   // page setup also works while previewing
+      if ($('paper-btn').disabled) closePaperPop();
+      applyLayout();
     }
     function togglePreview() {
       if (!activeNote || activeNote.note_type !== 'regular' || activeNote._lock) return;
@@ -1713,7 +1956,7 @@
       if (next === rows[at]) return;
       rows[at] = next; ta.value = rows.join('\n'); activeNote.content = ta.value;
       const keep = $('note-preview').scrollTop;
-      $('note-preview').innerHTML = renderMarkdown(ta.value, false); $('note-preview').scrollTop = keep;
+      $('note-preview').innerHTML = renderMarkdown(ta.value, false); $('note-preview').scrollTop = keep; layoutPaper();
       debouncedSave();
     });
 
@@ -1816,12 +2059,13 @@
     const settingsOpen = () => !$('settings-modal').classList.contains('hidden');
 
     function showTab(name) {
-      for (const t of ['general', 'shortcuts', 'guide', 'account']) {
+      for (const t of ['general', 'shortcuts', 'guide', 'backup', 'account']) {
         $('tab-' + t).classList.toggle('hidden', t !== name);
         const b = $('tabbtn-' + t), on = t === name;
         b.setAttribute('aria-selected', String(on));
         b.className = 'px-3 py-2 text-sm font-medium -mb-px border-b-2 ' + (on ? 'border-amber-500 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800');
       }
+      if (name === 'backup') loadBackup();
     }
 
     function renderSettings() {
@@ -1985,32 +2229,90 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
 
-    async function exportNotes(kind) {
+    // ---- Backup tab: choose a folder, then the notes ----
+    const backup = { live: [], trash: [], folders: [], sel: new Set(), loaded: false };
+    async function loadBackup() {
       if (exportBusy) return;
-      exportBusy = true;
-      const status = $('export-status'), btns = [$('export-zip-btn'), $('export-json-btn')];
-      btns.forEach(b => b.disabled = true);
-      status.className = 'text-xs mt-2 min-h-[1rem] text-stone-500'; status.textContent = 'Preparing your notes…';
+      const list = $('backup-list');
+      list.innerHTML = '<li class="px-3 py-3 text-sm text-stone-500">Loading your notes…</li>';
       try {
         await flushPendingSave();
+        const [fres, all] = await Promise.all([fetch('/api/folders'), fetchEverything()]);
+        if (!fres.ok) throw new Error();
+        backup.folders = await fres.json(); backup.live = all.live; backup.trash = all.trash;
+      } catch { list.innerHTML = '<li class="px-3 py-3 text-sm text-rose-600">Could not load your notes. Close Settings and try again.</li>'; return; }
+      const sel = $('backup-folder'), keep = sel.value || 'all';
+      sel.innerHTML = `<option value="all">All notes (${backup.live.length})</option>`
+        + backup.folders.map(f => `<option value="${f.id}">${esc(f.name)} (${backup.live.filter(n => n.folder_id === f.id).length})</option>`).join('')
+        + `<option value="trash">Recently Deleted (${backup.trash.length})</option>`;
+      sel.value = [...sel.options].some(o => o.value === keep) ? keep : 'all';
+      const existing = new Set([...backup.live, ...backup.trash].map(n => n.id));
+      if (!backup.loaded) backupSelectAllVisible(); else backup.sel = new Set([...backup.sel].filter(id => existing.has(id)));
+      backup.loaded = true;
+      renderBackupList();
+    }
+    function backupVisible() {
+      const v = $('backup-folder').value;
+      if (v === 'trash') return backup.trash;
+      return (v === 'all' ? backup.live : backup.live.filter(n => n.folder_id === Number(v))).slice().sort(compareNotes);
+    }
+    function backupSelectAllVisible() { backup.sel = new Set(backupVisible().filter(n => !n._lock).map(n => n.id)); }
+    function backupFolderChanged() { backupSelectAllVisible(); renderBackupList(); }
+    function backupToggle(id, on) { on ? backup.sel.add(id) : backup.sel.delete(id); updateBackupControls(); }
+    function backupToggleAll(on) {
+      for (const n of backupVisible()) if (!n._lock) (on ? backup.sel.add(n.id) : backup.sel.delete(n.id));
+      renderBackupList();
+    }
+    function renderBackupList() {
+      const v = $('backup-folder').value, shown = backupVisible(), fname = id => (backup.folders.find(f => f.id === id) || {}).name || '';
+      $('backup-list').innerHTML = shown.length ? shown.map(n => {
+        const meta = n._lock ? 'Locked' : n.note_type === 'todo' ? 'Todo list' : (v === 'all' ? fname(n.folder_id) : '');
+        return `<li><label class="flex items-center gap-3 px-3 py-2 text-sm ${n._lock ? 'text-stone-400' : 'cursor-pointer hover:bg-stone-50'}"><input type="checkbox" data-id="${n.id}" ${backup.sel.has(n.id) ? 'checked' : ''} ${n._lock ? 'disabled' : ''} onchange="backupToggle(${n.id}, this.checked)" class="accent-amber-500 shrink-0"><span class="truncate flex-1">${esc(n.title || 'Untitled')}</span><span class="text-xs text-stone-400 shrink-0">${esc(meta)}</span></label></li>`;
+      }).join('') : '<li class="px-3 py-3 text-sm text-stone-500">No notes here.</li>';
+      updateBackupControls();
+    }
+    function updateBackupControls() {
+      const selectable = backupVisible().filter(n => !n._lock), chosen = selectable.filter(n => backup.sel.has(n.id)).length;
+      const all = $('backup-all');
+      all.checked = selectable.length > 0 && chosen === selectable.length; all.indeterminate = chosen > 0 && chosen < selectable.length; all.disabled = !selectable.length;
+      $('backup-count').textContent = `${chosen} of ${selectable.length} selected`;
+      for (const id of ['export-zip-btn', 'export-json-btn', 'export-pdf-btn']) $(id).disabled = exportBusy || backup.sel.size === 0;
+    }
+
+    async function exportNotes(kind) {
+      if (exportBusy || !backup.sel.size) return;
+      exportBusy = true;
+      const status = $('export-status'), btns = ['export-zip-btn', 'export-json-btn', 'export-pdf-btn'].map($);
+      btns.forEach(b => b.disabled = true);
+      status.className = 'text-xs mt-2 min-h-[1rem] text-stone-500'; status.textContent = 'Preparing your notes…';
+      let printList = null;
+      try {
+        await flushPendingSave();
+        const chosen = new Set(backup.sel), order = backupVisible().map(n => n.id);
         const fres = await fetch('/api/folders');
         if (!fres.ok) throw new Error();
-        const folderList = await fres.json(), { live, trash } = await fetchEverything();
+        const folderList = await fres.json(), everything = await fetchEverything();
+        const live = everything.live.filter(n => chosen.has(n.id)), trash = everything.trash.filter(n => chosen.has(n.id));
         const locked = [...live, ...trash].filter(n => n._lock);
         const exported = [...live, ...trash].length - locked.length;
-        if (kind === 'json') {
+        if (!exported) throw new Error();
+        if (kind === 'pdf') {
+          const byId = new Map([...live, ...trash].map(n => [n.id, n]));
+          printList = order.filter(id => byId.has(id) && !byId.get(id)._lock).map(id => byId.get(id));
+        } else if (kind === 'json') {
           const row = n => n._lock
             ? { title: n.title, locked: n._lock, stored_text: n.content, note: 'Could not be decrypted, so this is the raw stored text.' }
             : { title: n.title, type: n.note_type, ...(n.note_type === 'todo' ? { todo_items: n.todo_items } : { content: n.content }), bookmarked: n.is_bookmarked, global: n.is_global, created_at: n.created_at, updated_at: n.updated_at };
           const data = {
             app: 'Notes', exported_at: new Date().toISOString(),
-            folders: folderList.map(f => ({ name: f.name, notes: live.filter(n => n.folder_id === f.id).map(row) })),
-            recently_deleted: trash.map(n => ({ ...row(n), deleted_at: n.deleted_at })),
+            folders: folderList.map(f => ({ name: f.name, notes: live.filter(n => n.folder_id === f.id).map(row) })).filter(f => f.notes.length),
+            ...(trash.length ? { recently_deleted: trash.map(n => ({ ...row(n), deleted_at: n.deleted_at })) } : {}),
           };
           download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `notes-export-${nowStamp()}.json`);
         } else {
           const files = [], topUsed = new Set(), skipped = [];
           const addGroup = (dirName, list) => {
+            if (!list.length) return;
             const dir = safeName(dirName, topUsed), used = new Set();
             for (const n of list) {
               if (n._lock) { skipped.push(`${dirName}: ${n.title}`); continue; }
@@ -2018,19 +2320,19 @@
             }
           };
           folderList.forEach(f => addGroup(f.name, live.filter(n => n.folder_id === f.id)));
-          if (trash.length) addGroup('Recently Deleted', trash);
+          addGroup('Recently Deleted', trash);
           if (skipped.length) files.push({ name: '_not-exported.txt', data: enc.encode('These notes are locked and could not be decrypted:\n' + skipped.join('\n') + '\n') });
-          if (!files.length) files.push({ name: '_empty.txt', data: enc.encode('There were no notes to export.\n') });
           download(makeZip(files), `notes-export-${nowStamp()}.zip`);
         }
         status.className = 'text-xs mt-2 min-h-[1rem] text-emerald-600';
-        status.textContent = `Downloaded ${exported} note${exported === 1 ? '' : 's'}` + (locked.length ? `. ${locked.length} locked note${locked.length === 1 ? ' was' : 's were'} not readable.` : '.');
+        status.textContent = kind === 'pdf' ? '' : `Downloaded ${exported} note${exported === 1 ? '' : 's'}.`;
       } catch {
         status.className = 'text-xs mt-2 min-h-[1rem] text-rose-600';
         status.textContent = 'Could not prepare the download. Please try again.';
       } finally {
-        exportBusy = false; btns.forEach(b => b.disabled = false);
+        exportBusy = false; updateBackupControls();
       }
+      if (printList && printList.length) { closeSettings(); await printNotes(printList); }
     }
 
     // ---- deleting a folder ----
