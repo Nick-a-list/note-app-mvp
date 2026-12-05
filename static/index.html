@@ -69,7 +69,11 @@
     .drop-after { box-shadow: 0 2px 0 0 #f59e0b; }
     .dragging { opacity: 0.4; }
     /* Rendered Markdown */
-    .md-view { color: #292524; line-height: 1.65; overflow-wrap: anywhere; }
+    .md-view { color: #292524; line-height: 1.65; overflow-wrap: anywhere; tab-size: 4; }
+    /* What you type is what you see: runs of spaces, tabs and extra blank lines stay as typed (text still wraps). */
+    .md-view p, .md-view blockquote, .md-view li, .md-view h1, .md-view h2, .md-view h3, .md-view h4, .md-view h5, .md-view h6 { white-space: pre-wrap; }
+    .md-view .gap { height: 1.65em; }
+    #note-content { tab-size: 4; }
     .md-view > :last-child { margin-bottom: 0; }
     .md-view h1 { font-size: 1.65rem; font-weight: 700; margin: 0.2em 0 0.5em; }
     .md-view h2 { font-size: 1.35rem; font-weight: 700; margin: 0.2em 0 0.5em; }
@@ -132,6 +136,9 @@
     #editor-container.paper-on #note-preview li, .pbody.paper .md-view li { margin: 0; }
     #editor-container.paper-on #note-preview > :last-child, .pbody.paper .md-view > :last-child { margin-bottom: 0; }
     .pbody .md-view { line-height: inherit; color: inherit; }
+    /* In paper format a Tab is a half-inch indent, and an extra blank line is one more line of paper. */
+    #editor-container.paper-on #note-content, #editor-container.paper-on #note-preview, .pbody.paper .md-view { tab-size: 48px; }
+    #editor-container.paper-on #note-preview .gap, .pbody.paper .md-view .gap { height: var(--pg-lh); }
     .page-mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #d6d3d1; pointer-events: none; }
     .page-mark span { position: absolute; right: 8px; top: 3px; font: 10px/1 system-ui, sans-serif; color: #a8a29e; }
     #paper-btn.on { background: #fef3c7; border-color: #fbbf24; }
@@ -495,6 +502,7 @@
 - bullet        1. numbered
 - [ ] checkbox  > quote
 [link text](https://example.com)</div>
+          <p class="mt-2">Press <strong>Tab</strong> to indent (<strong>Shift+Tab</strong> takes it back, and with several lines selected it moves them all). Spaces and blank lines you type are kept as typed, in Preview and in PDFs. To leave the text box with the keyboard, press <strong>Esc</strong> then <strong>Tab</strong>.</p>
         </section>
         <section>
           <h4 class="font-semibold text-stone-900">PDFs and paper format</h4>
@@ -1765,7 +1773,11 @@
       let i = 0;
       while (i < lines.length) {
         const line = lines[i];
-        if (!line.trim()) { i++; continue; }
+        if (!line.trim()) {   // one blank line separates blocks; every extra blank line is kept as an empty line
+          let j = i; while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length) for (let k = out.length ? j - i - 1 : j - i; k > 0 && k <= 200; k--) out.push('<div class="gap"></div>');
+          i = j; continue;
+        }
         if (isFence(line)) {
           const fence = line.trim().slice(0, 3), buf = [];
           for (i++; i < lines.length && !lines[i].trim().startsWith(fence); i++) buf.push(lines[i]);
@@ -1784,9 +1796,10 @@
           const ordered = /^\s*\d/.test(line), items = [];
           for (; i < lines.length && isItem(lines[i]) && /^\s*\d/.test(lines[i]) === ordered; i++) {
             const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]), task = !ordered && /^\[( |x|X)\]\s+(.*)$/.exec(m[1]);
+            const pad = /^\s*/.exec(lines[i])[0].replace(/\t/g, '    ').length, ind = pad ? ` style="margin-left:${Math.min(pad * 0.5, 16)}em"` : '';   // a bullet pushed in with Tab or spaces sits further in
             items.push(task
-              ? `<li class="task${task[1] === ' ' ? '' : ' done'}"><input type="checkbox" data-line="${i}" ${task[1] === ' ' ? '' : 'checked'} ${readOnly ? 'disabled' : ''}><span>${inline(task[2])}</span></li>`
-              : `<li>${inline(m[1])}</li>`);
+              ? `<li class="task${task[1] === ' ' ? '' : ' done'}"${ind}><input type="checkbox" data-line="${i}" ${task[1] === ' ' ? '' : 'checked'} ${readOnly ? 'disabled' : ''}><span>${inline(task[2])}</span></li>`
+              : `<li${ind}>${inline(m[1])}</li>`);
           }
           out.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`);
         } else {
@@ -2016,6 +2029,34 @@
       replaceText(ta, start, end, text, onlyBlank ? start + text.length : start, start + text.length);
     }
 
+    // ===================== Tab indents inside the text =====================
+    // Tab puts a tab in the text (or pushes the selected lines in), Shift+Tab takes it back. Esc then Tab leaves the box, so the keyboard is never trapped.
+    let tabFree = false;
+    function indentText(dir) {
+      const ta = $('note-content'), v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+      const lineStart = v.lastIndexOf('\n', s - 1) + 1;
+      const rowEnd = v.indexOf('\n', s); const curLine = v.slice(lineStart, rowEnd === -1 ? v.length : rowEnd);
+      if (dir > 0 && s === e && !/^\s*([-*+]|\d+[.)])\s/.test(curLine)) { replaceText(ta, s, e, '\t', s + 1, s + 1); return; }   // plain text: a tab right at the cursor
+      const stop = e > s && v[e - 1] === '\n' ? e - 1 : e;
+      let end = v.indexOf('\n', stop); if (end === -1) end = v.length;
+      const rows = v.slice(lineStart, end).split('\n');
+      const out = rows.map(r => dir > 0 ? (r ? '\t' + r : r) : r.replace(/^(\t| {1,4})/, ''));
+      const text = out.join('\n'), old = v.slice(lineStart, end);
+      if (text === old) return;
+      const first = out[0].length - rows[0].length, ns = Math.max(lineStart, s + first);
+      replaceText(ta, lineStart, end, text, ns, s === e ? ns : e + (text.length - old.length));
+    }
+    document.addEventListener('keydown', e => {
+      const ta = $('note-content');
+      if (e.target !== ta) return;
+      if (e.key === 'Escape') { tabFree = true; return; }
+      if (e.key !== 'Tab') { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) tabFree = false; return; }
+      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey || !canEditText()) return;
+      if (tabFree) { tabFree = false; return; }
+      e.preventDefault(); indentText(e.shiftKey ? -1 : 1);
+    });
+    $('note-content').addEventListener('blur', () => { tabFree = false; });
+
     // ===================== Keyboard shortcuts =====================
     document.addEventListener('keydown', e => {
       if (!prefs.shortcuts || e.isComposing || e.key === 'Escape') return;
@@ -2082,7 +2123,8 @@
         ['New note', keys(alt, 'N')], ['New todo list', keys(alt, 'Shift', 'N')], ['Search notes', keys(alt, 'K')],
         ['Show or hide folders', keys(alt, '[')], ['Show or hide notes', keys(alt, ']')], ['Edit / Preview', keys(alt, 'P')],
         ['Open Settings', keys(alt, ',')], ['Bold (while typing)', keys(mod, 'B')], ['Italic (while typing)', keys(mod, 'I')],
-        ['Link (while typing)', keys(mod, 'K')], ['Close menus and dialogs', keys('Esc')],
+        ['Link (while typing)', keys(mod, 'K')], ['Indent (while typing)', keys('Tab')], ['Take indent back', keys('Shift', 'Tab')],
+        ['Leave the text box with the keyboard', keys('Esc') + ' then ' + keys('Tab')], ['Close menus and dialogs', keys('Esc')],
       ];
       $('shortcut-list').innerHTML = rows.map(([label, k]) => `<li class="flex items-center justify-between py-2 ${prefs.shortcuts ? '' : 'opacity-50'}"><span>${label}</span><span class="shrink-0 ml-3">${k}</span></li>`).join('');
     }
