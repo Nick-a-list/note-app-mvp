@@ -46,11 +46,13 @@
       background-size: 313px 271px, 197px 233px, 421px 347px, 149px 191px, 101px 127px, 263px 179px, 233px 251px, 83px 97px, 100% 100%, 100% 100%, 100% 100%;
     }
 
-    /* Thin, quiet scrollbars that sit flush against the edge of their panel */
-    .thin-scroll::-webkit-scrollbar { width: 6px; }
+    /* Thin, quiet scrollbars that sit flush against the edge of their panel (no arrow buttons) */
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    .thin-scroll::-webkit-scrollbar-corner { background: transparent; }
     .thin-scroll::-webkit-scrollbar-track { background: transparent; }
-    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(120, 113, 108, 0.28); border-radius: 3px; }
-    .thin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(120, 113, 108, 0.55); }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(120, 113, 108, 0.22); border-radius: 3px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(120, 113, 108, 0.5); }
     .thin-scroll-dark::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); }
     .thin-scroll-dark::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
     @supports not selector(::-webkit-scrollbar) {
@@ -86,10 +88,20 @@
     .dbox.dedit.sel { outline: 2px solid #f59e0b; outline-offset: 1px; border-color: transparent; cursor: crosshair; touch-action: none; }
     .dbox.dedit.sel.eraser { cursor: cell; }
     .dhandle { display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); cursor: nwse-resize; touch-action: none; z-index: 2; }
-    .dhandle::after { content: ''; position: absolute; inset: -10px; }
+    .dhandle::after { content: ''; position: absolute; inset: -4px; }
     .dbox.d-right .dhandle { right: auto; left: -9px; cursor: nesw-resize; }
     .dbox.sel .dhandle { display: block; }
-    #note-preview.draw-open { padding-bottom: 6.5rem; }
+    #note-preview { position: relative; }
+    .dmove { display: none; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #f59e0b; box-shadow: 0 1px 3px rgba(0,0,0,.3); cursor: grab; touch-action: none; z-index: 2; align-items: center; justify-content: center; color: #b45309; font-size: 12px; line-height: 1; }
+    .dbox.sel .dmove { display: flex; }
+    .dsel { position: absolute; border: 1.5px dashed #f59e0b; background: rgba(245, 158, 11, 0.07); cursor: move; z-index: 1; touch-action: none; }
+    .dsel-h { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid #f59e0b; border-radius: 3px; touch-action: none; }
+    .dsel-h::after { content: ''; position: absolute; inset: -5px; }
+    .dsel-h[data-c="nw"] { left: -7px; top: -7px; cursor: nwse-resize; } .dsel-h[data-c="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+    .dsel-h[data-c="ne"] { right: -7px; top: -7px; cursor: nesw-resize; } .dsel-h[data-c="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
+    .dbox.dedit.sel.lasso { cursor: crosshair; }
+    #drop-line { position: absolute; left: 0; right: 0; height: 3px; background: #f59e0b; border-radius: 2px; pointer-events: none; z-index: 5; }
+    #drag-ghost { position: fixed; z-index: 80; pointer-events: none; border: 2px dashed #f59e0b; background: rgba(245, 158, 11, 0.12); border-radius: 6px; }
     .dswatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d6d3d1; }
     .dswatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #f59e0b; }
     .dtool { height: 26px; min-width: 26px; padding: 0 7px; border-radius: 6px; border: 1px solid #e7e5e4; background: #fafaf9; font-weight: 600; font-size: 12px; color: #44403c; display: inline-flex; align-items: center; justify-content: center; }
@@ -318,7 +330,7 @@
       </div>
     </div>
 
-    <div id="editor-container" class="hidden flex-1 flex flex-col p-8 max-w-3xl w-full mx-auto overflow-y-auto">
+    <div id="editor-container" class="hidden flex-1 flex flex-col p-8 max-w-3xl w-full mx-auto overflow-y-auto thin-scroll">
       <div id="trash-banner" class="hidden mb-3 items-center justify-between gap-3 bg-rose-50/95 border border-rose-200 text-rose-900 text-sm rounded-xl px-4 py-3">
         <span id="trash-message"></span>
         <span class="flex gap-2 shrink-0">
@@ -371,13 +383,18 @@
           <button id="draw-hint-btn" type="button" onclick="drawHintAction()" class="shrink-0 px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white font-semibold"></button>
         </div>
         <div id="page-wrap" class="flex-1 min-h-0 flex flex-col">
-          <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave(); layoutPaper(); updateDrawUi()" class="flex-1 min-h-0 w-full bg-transparent p-4 focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400"></textarea>
+          <textarea id="note-content" placeholder="Jot down your thoughts..." oninput="debouncedSave(); layoutPaper(); updateDrawUi()" class="flex-1 min-h-0 w-full bg-transparent p-4 focus:outline-none resize-none leading-relaxed text-stone-800 disabled:text-stone-400 thin-scroll"></textarea>
           <div id="note-preview" class="hidden flex-1 min-h-0 overflow-y-auto thin-scroll p-4 md-view" tabindex="0"></div>
         </div>
-        <div id="draw-bar" role="toolbar" aria-label="Drawing tools" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-white border border-stone-200 rounded-xl shadow-lg px-3 py-2 text-xs text-stone-700">
+        <div id="draw-bar" role="toolbar" aria-label="Drawing tools" class="hidden absolute top-0 left-0 z-20 w-max max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-white border border-stone-200 rounded-xl shadow-lg px-3 py-2 text-xs text-stone-700">
           <div class="flex items-center gap-1" role="group" aria-label="Tool">
             <button type="button" class="dtool" data-tool="pen" onclick="setDrawPref({ tool: 'pen' })" title="Pen">Pen</button>
             <button type="button" class="dtool" data-tool="eraser" onclick="setDrawPref({ tool: 'eraser' })" title="Eraser: rub over a line to remove it">Eraser</button>
+            <button type="button" class="dtool" data-tool="select" onclick="setDrawPref({ tool: 'select' })" title="Lasso: draw a loop around lines to select them, then move or resize them">Lasso</button>
+          </div>
+          <div id="draw-selgroup" class="hidden items-center gap-1" role="group" aria-label="Selection">
+            <button type="button" class="dtool" onclick="selectAllStrokes()" title="Select everything drawn in this box">All</button>
+            <button type="button" class="dtool text-rose-700" id="draw-del-sel" onclick="deleteSelectedStrokes()" title="Delete the selected lines (Delete key)">Delete lines</button>
           </div>
           <div class="flex items-center gap-1.5" role="group" aria-label="Colour" id="draw-colors"></div>
           <div class="flex items-center gap-1" role="group" aria-label="Pen size" id="draw-sizes"></div>
@@ -391,9 +408,9 @@
             <button type="button" class="dtool" data-align="right" onclick="setDrawAlign('right')" title="Box on the right, text wraps on its left">Right</button>
           </div>
           <div class="flex items-center gap-1" role="group" aria-label="Move or delete">
-            <button type="button" class="dtool" onclick="moveDrawing(-1)" title="Move the box up past the paragraph above" aria-label="Move up">&#9650;</button>
-            <button type="button" class="dtool" onclick="moveDrawing(1)" title="Move the box down past the paragraph below" aria-label="Move down">&#9660;</button>
-            <button type="button" class="dtool text-rose-700" onclick="deleteDrawing()" title="Delete this box">Delete</button>
+            <button type="button" class="dtool" data-move="-1" title="Move the box up, a paragraph at a time. Hold to keep moving." aria-label="Move up">&#9650;</button>
+            <button type="button" class="dtool" data-move="1" title="Move the box down, a paragraph at a time. Hold to keep moving." aria-label="Move down">&#9660;</button>
+            <button type="button" class="dtool text-rose-700" id="draw-del-box" onclick="deleteDrawing()" title="Delete this whole box">Delete box</button>
             <button type="button" class="dtool" onclick="selectDrawing(null)" title="Done drawing">Done</button>
           </div>
           <p id="draw-msg" class="hidden w-full text-center text-rose-600" role="status"></p>
@@ -415,14 +432,14 @@
           <input id="new-todo-input" type="text" maxlength="300" placeholder="Add a todo item..." class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-emerald-600" />
           <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg">Add</button>
         </form>
-        <ul id="todo-items-list" class="space-y-2 overflow-y-auto"></ul>
+        <ul id="todo-items-list" class="space-y-2 overflow-y-auto thin-scroll"></ul>
       </div>
     </div>
   </main>
 
   <!-- Wallpaper picker -->
   <div id="wp-modal" class="hidden fixed inset-0 z-40 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeWallpaperPicker()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto p-5" role="dialog" aria-modal="true" aria-labelledby="wp-title">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto thin-scroll p-5" role="dialog" aria-modal="true" aria-labelledby="wp-title">
       <div class="flex items-start justify-between gap-4">
         <div>
           <h3 id="wp-title" class="font-semibold text-stone-900"></h3>
@@ -569,8 +586,10 @@
           <h4 class="font-semibold text-stone-900">Drawing boxes</h4>
           <ul class="list-disc pl-5 mt-1 space-y-1">
             <li>Press <strong>Draw</strong> in the bar above the text to add a box where your cursor is. It works in normal notes and paper-format notes, not in todo lists.</li>
-            <li>In <strong>Preview</strong>, click a box to select it, then draw with a mouse, finger or pen. Choose pen or eraser, a colour and a pen size. <strong>Undo</strong> and <strong>Clear</strong> work on the selected box.</li>
-            <li>Drag the round handle on the corner to resize the box. <strong>Left</strong> and <strong>Right</strong> make the text wrap around it; <strong>Center</strong> puts it on its own line. The arrows move it up or down, past a paragraph at a time.</li>
+            <li>In <strong>Preview</strong>, click a box to select it, then draw with a mouse, finger or pen. The tools float just above the box: pen, eraser, lasso, a colour and a pen size. <strong>Undo</strong> and <strong>Clear</strong> work on the selected box.</li>
+            <li>The round handle on the box's corner changes the size of the box. That only gives you more room (or hides part of the drawing, which comes back when you make the box bigger again); it does not stretch what you drew.</li>
+            <li>To move or resize the drawing itself, pick <strong>Lasso</strong> and draw a loop around the lines. Drag the dashed frame to move them, drag a corner to resize them, or pick a colour or size to change them. <strong>Delete lines</strong> removes them.</li>
+            <li><strong>Left</strong> and <strong>Right</strong> make the text wrap around the box; <strong>Center</strong> puts it on its own line. To move the box through the text, hold the <strong>&#9650; &#9660;</strong> arrows, or drag the round grip on its top-left corner and drop it where you want it.</li>
             <li>In <strong>Edit</strong> mode a box is just a line like <strong>[[drawing:abc123]]</strong>. Switch to Preview to draw and to see the text wrap around it. PDFs look like Preview.</li>
           </ul>
         </section>
@@ -1108,7 +1127,7 @@
       if (!wallpapersLoaded) loadWallpapers().then(() => { renderWallpaperGrid(); applyCurrentWallpaper(); });
     }
     function closeWallpaperPicker() { $('wp-modal').classList.add('hidden'); $('wp-modal').classList.remove('flex'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (selDraw) selectDrawing(null); closePrintHint(false); dismissWelcome(); closeSortMenu(); closePaperPop(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (selStrokes.length) clearSel(); else if (selDraw) selectDrawing(null); closePrintHint(false); dismissWelcome(); closeSortMenu(); closePaperPop(); closeWallpaperPicker(); closeMoreMenu(); closeMoveModal(); closeSettings(); } });
 
     function wpMessage(text, isError) {
       $('wp-msg').textContent = text;
@@ -1391,7 +1410,7 @@
     }
 
     function showNote(note) {
-      if (!activeNote || activeNote.id !== note.id) { previewId = null; selDraw = null; }   // a different note opens in the editor
+      if (!activeNote || activeNote.id !== note.id) { previewId = null; selDraw = null; selStrokes = []; }   // a different note opens in the editor
       activeNote = note;
       if (menuOpenId !== note.id) menuOpenId = null;
       const trashed = !!note.deleted_at;
@@ -1812,44 +1831,50 @@
     // ---- Drawing boxes ----
     // A drawing box lives in the note's own text, so it is encrypted with the note: a line "[[drawing:abc123]]" says where it sits,
     // and the strokes are kept in one hidden block at the very end of the saved text. The editor never shows that block.
+    // Strokes are in the box's own pixels, so resizing a box gives it more room (or crops it) without stretching what is drawn.
     const DRAW_LINE = /^\s*\[\[drawing:([a-z0-9]{3,12})\]\]\s*$/;
     const DRAW_LINES = /^[ \t]*\[\[drawing:([a-z0-9]{3,12})\]\][ \t]*$/gm;
-    const DRAW_BLOCK = /\n\n<!--drawings:v1 ([^]*?)-->$/;
+    const DRAW_BLOCK = /\n\n<!--drawings:v([12]) ([^]*?)-->$/;
     const DRAW_COLORS = ['#1c1917', '#dc2626', '#ea580c', '#16a34a', '#2563eb', '#9333ea'], DRAW_SIZES = [2, 4, 8, 14];
     const DRAW_MAX_NUMBERS = 120000;   // all strokes in one note (about 500 KB of text), so a note always stays quick to save
     const newDrawing = id => ({ id, w: 280, h: 200, align: 'left', strokes: [] });
-    function cleanDrawing(d) {
+    const r1 = v => Math.round(v * 10) / 10;
+    function cleanDrawing(d, ver) {
       if (!d || typeof d !== 'object' || !/^[a-z0-9]{3,12}$/.test(String(d.id))) return null;
       const num = (v, lo, hi, dflt) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : dflt;
+      const w = num(d.w, 60, 2000, 280), h = num(d.h, 40, 2000, 200);
       const strokes = (Array.isArray(d.strokes) ? d.strokes : []).map(st => {
         if (!st || !Array.isArray(st.p) || st.p.length < 2) return null;
-        const p = st.p.slice(0, st.p.length - (st.p.length % 2)).map(v => num(v, 0, 1000, 0));
-        return { c: /^#[0-9a-fA-F]{6}$/.test(st.c) ? st.c : '#1c1917', s: num(st.s, 1, 40, 4), p };
+        const raw = st.p.slice(0, st.p.length - (st.p.length % 2)).map(v => Number.isFinite(+v) ? +v : 0);
+        // version 1 kept points as thousandths of the box; version 2 keeps pixels in the box
+        const p = ver === 1 ? raw.map((v, i) => r1(Math.min(1000, Math.max(0, v)) * (i % 2 ? h : w) / 1000)) : raw.map(v => r1(Math.min(6000, Math.max(-4000, v))));
+        const sz = Number.isFinite(+st.s) ? Math.min(40, Math.max(0.5, Math.round(+st.s * 2) / 2)) : 4;
+        return { c: /^#[0-9a-fA-F]{6}$/.test(st.c) ? st.c : '#1c1917', s: sz, p };
       }).filter(Boolean);
-      return { id: String(d.id), w: num(d.w, 60, 2000, 280), h: num(d.h, 40, 2000, 200), align: ['left', 'right', 'center'].includes(d.align) ? d.align : 'left', strokes };
+      return { id: String(d.id), w, h, align: ['left', 'right', 'center'].includes(d.align) ? d.align : 'left', strokes };
     }
     function splitContent(raw) {
       raw = String(raw || '');
       const m = DRAW_BLOCK.exec(raw), drawings = {};
       if (!m) return { text: raw, drawings };
-      try { for (const d of (JSON.parse(m[1]).d || [])) { const c = cleanDrawing(d); if (c) drawings[c.id] = c; } }
+      try { for (const d of (JSON.parse(m[2]).d || [])) { const c = cleanDrawing(d, +m[1]); if (c) drawings[c.id] = c; } }
       catch { return { text: raw, drawings }; }
       return { text: raw.slice(0, m.index), drawings };
     }
     function joinContent(text, drawings) {
       const used = [...new Set([...String(text).matchAll(DRAW_LINES)].map(m => m[1]))].filter(id => drawings && drawings[id]);
       if (!used.length) return text;
-      return text + '\n\n<!--drawings:v1 ' + JSON.stringify({ d: used.map(id => drawings[id]) }) + '-->';
+      return text + '\n\n<!--drawings:v2 ' + JSON.stringify({ d: used.map(id => drawings[id]) }) + '-->';
     }
     // The note as plain words: no stored strokes and no marker lines (for search, the list preview and Markdown files).
     const plainOf = raw => splitContent(raw).text.replace(DRAW_LINES, '');
+    const strokeSvg = (st, i) => {
+      const p = st.p.length === 2 ? [...st.p, ...st.p] : st.p, pts = [];
+      for (let k = 0; k < p.length; k += 2) pts.push(p[k] + ',' + p[k + 1]);
+      return `<polyline data-i="${i}" fill="none" stroke="${st.c}" stroke-width="${st.s}" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}"/>`;
+    };
     function drawingHtml(id, d, readOnly) {
-      const strokes = d.strokes.map(st => {
-        const p = st.p.length === 2 ? [...st.p, ...st.p] : st.p, pts = [];
-        for (let k = 0; k < p.length; k += 2) pts.push((p[k] / 1000) + ',' + (p[k + 1] / 1000));
-        return `<polyline fill="none" stroke="${st.c}" stroke-width="${st.s}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts.join(' ')}"/>`;
-      }).join('');
-      return `<div class="dbox d-${d.align}${readOnly ? '' : ' dedit'}" data-did="${id}" style="width:${d.w}px;aspect-ratio:${d.w} / ${d.h}"${readOnly ? '' : ' role="img" aria-label="Drawing box. Click to draw in it."'}><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">${strokes}</svg>${readOnly ? '' : '<span class="dhandle" title="Drag to resize"></span>'}</div>`;
+      return `<div class="dbox d-${d.align}${readOnly ? '' : ' dedit'}" data-did="${id}" style="width:${d.w}px;aspect-ratio:${d.w} / ${d.h}"${readOnly ? '' : ' role="img" aria-label="Drawing box. Click to draw in it."'}><svg viewBox="0 0 ${d.w} ${d.h}" preserveAspectRatio="xMinYMin meet" aria-hidden="true">${d.strokes.map(strokeSvg).join('')}</svg>${readOnly ? '' : '<span class="dmove" title="Drag to move the box to another place in the text">&#10021;</span><span class="dhandle" title="Drag to resize the box"></span>'}</div>`;
     }
 
     function renderMarkdown(src, readOnly, drawings) {
@@ -1881,7 +1906,7 @@
       const out = [];
       let i = 0;
       while (i < lines.length) {
-        const line = lines[i];
+        const line = lines[i], blockStart = i, outBefore = out.length;
         if (!line.trim()) {   // one blank line separates blocks; every extra blank line is kept as an empty line
           let j = i; while (j < lines.length && !lines[j].trim()) j++;
           if (j < lines.length) for (let k = out.length ? j - i - 1 : j - i; k > 0 && k <= 200; k--) out.push('<div class="gap"></div>');
@@ -1921,6 +1946,7 @@
           for (; i < lines.length && lines[i].trim() && (buf.length === 0 || !isBlock(lines[i])); i++) buf.push(lines[i]);
           out.push(`<p>${buf.map(inline).join('<br>')}</p>`);
         }
+        for (let k = outBefore; k < out.length; k++) out[k] = out[k].replace(/^<([a-z0-9]+)/, `<$1 data-l="${blockStart}" data-n="${i - blockStart}"`);   // where this block sits in the text, for drag and drop
       }
       return out.join('\n');
     }
@@ -2144,62 +2170,123 @@
     }
 
     // ===================== Drawing boxes: drawing, resizing, tools =====================
-    let activeDrawings = {}, drawHist = {}, selDraw = null, drawGesture = null;
+    let activeDrawings = {}, drawHist = {}, selDraw = null, drawGesture = null, selStrokes = [];
     let drawPrefs = { tool: 'pen', color: DRAW_COLORS[0], size: 4 };
     try { Object.assign(drawPrefs, JSON.parse(localStorage.getItem('notes_draw') || '{}')); } catch {}
     if (!DRAW_COLORS.includes(drawPrefs.color)) drawPrefs.color = DRAW_COLORS[0];
     if (!DRAW_SIZES.includes(drawPrefs.size)) drawPrefs.size = 4;
-    if (drawPrefs.tool !== 'eraser') drawPrefs.tool = 'pen';
+    if (!['pen', 'eraser', 'select'].includes(drawPrefs.tool)) drawPrefs.tool = 'pen';
     const drawBudget = () => Object.values(activeDrawings).reduce((t, d) => t + d.strokes.reduce((a, st) => a + st.p.length, 0), 0);
     const drawMsg = text => { const m = $('draw-msg'); m.textContent = text || ''; m.classList.toggle('hidden', !text); };
+    const boxEl = id => $('note-preview').querySelector(`.dbox[data-did="${id}"]`);
 
     function renderPreview() {
       const n = activeNote, pv = $('note-preview'), keep = pv.scrollTop;
       pv.innerHTML = renderMarkdown($('note-content').value, !!(n && n.deleted_at), activeDrawings);
       pv.scrollTop = keep;
-      if (selDraw && !pv.querySelector(`.dbox[data-did="${selDraw}"]`)) selDraw = null;
-      if (selDraw) pv.querySelector(`.dbox[data-did="${selDraw}"]`).classList.add('sel');
+      if (selDraw && !boxEl(selDraw)) { selDraw = null; selStrokes = []; }
       updateDrawUi(); layoutPaper();
     }
     function rerenderBox(id) {   // after a stroke: only that box changes, so the text around it does not jump
-      const d = activeDrawings[id], box = $('note-preview').querySelector(`.dbox[data-did="${id}"]`);
+      const d = activeDrawings[id], box = boxEl(id);
       if (!d || !box) return;
-      const tmp = document.createElement('div'); tmp.innerHTML = drawingHtml(id, d, false);
-      box.querySelector('svg').innerHTML = tmp.querySelector('svg').innerHTML;
+      const svg = box.querySelector('svg');
+      svg.setAttribute('viewBox', `0 0 ${d.w} ${d.h}`);
+      svg.innerHTML = d.strokes.map(strokeSvg).join('');
+      renderSel(id);
     }
+    // The dashed frame around lassoed lines, with corner handles to resize and a body to drag.
+    function strokeBounds(d, idx) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const i of idx) { const st = d.strokes[i]; if (!st) continue; for (let k = 0; k < st.p.length; k += 2) { x0 = Math.min(x0, st.p[k] - st.s / 2); x1 = Math.max(x1, st.p[k] + st.s / 2); y0 = Math.min(y0, st.p[k + 1] - st.s / 2); y1 = Math.max(y1, st.p[k + 1] + st.s / 2); } }
+      return x0 > x1 ? null : { x0, y0, x1, y1 };
+    }
+    function placeSel(el, d, bb) { el.style.left = (bb.x0 / d.w * 100) + '%'; el.style.top = (bb.y0 / d.h * 100) + '%'; el.style.width = ((bb.x1 - bb.x0) / d.w * 100) + '%'; el.style.height = ((bb.y1 - bb.y0) / d.h * 100) + '%'; }
+    function renderSel(id) {
+      const box = boxEl(id); if (!box) return;
+      box.querySelectorAll('.dsel').forEach(e => e.remove());
+      const d = activeDrawings[id];
+      if (id !== selDraw || drawPrefs.tool !== 'select' || !selStrokes.length) return;
+      const bb = strokeBounds(d, selStrokes); if (!bb) return;
+      const el = document.createElement('div'); el.className = 'dsel'; el.title = 'Drag to move the selected lines';
+      el.innerHTML = ['nw', 'ne', 'sw', 'se'].map(c => `<span class="dsel-h" data-c="${c}" title="Drag to resize the selected lines"></span>`).join('');
+      placeSel(el, d, bb); box.appendChild(el);
+    }
+    function clearSel() { selStrokes = []; if (selDraw) renderSel(selDraw); updateDrawUi(); }
+    function selectAllStrokes() { const d = activeDrawings[selDraw]; if (!d) return; selStrokes = d.strokes.map((_, i) => i); renderSel(selDraw); updateDrawUi(); }
+    function deleteSelectedStrokes() {
+      const id = selDraw, d = activeDrawings[id]; if (!d || !selStrokes.length) return;
+      pushHist(id); const gone = new Set(selStrokes); d.strokes = d.strokes.filter((_, i) => !gone.has(i)); selStrokes = [];
+      rerenderBox(id); updateDrawUi(); debouncedSave();
+    }
+    // The tools sit just above the selected box (below it when there is no room, and always inside view).
+    function positionDrawBar() {
+      const bar = $('draw-bar'); if (bar.classList.contains('hidden') || !selDraw || barFrozen) return;
+      const box = boxEl(selDraw); if (!box) return;
+      const card = $('content-card'), cr = card.getBoundingClientRect(), pr = $('note-preview').getBoundingClientRect(), br = box.getBoundingClientRect();
+      const bw = bar.offsetWidth, bh = bar.offsetHeight, gap = 10, ox = cr.left + card.clientLeft, oy = cr.top + card.clientTop;
+      const minTop = pr.top - oy + 4, maxTop = pr.bottom - oy - bh - 4;
+      let top = br.top - oy - bh - gap;
+      if (top < minTop) { const below = br.bottom - oy + gap; top = below <= maxTop ? below : minTop; }
+      top = Math.max(minTop, Math.min(top, maxTop));
+      let left = Math.max(8, Math.min(br.left - ox, card.clientWidth - bw - 8));
+      bar.style.top = Math.round(top) + 'px'; bar.style.left = Math.round(left) + 'px';
+    }
+    let barRaf = 0, barFrozen = false;   // the tools stay put while an arrow is held down, so the button stays under the pointer
+    const queueBarPos = () => { cancelAnimationFrame(barRaf); barRaf = requestAnimationFrame(positionDrawBar); };
+    $('note-preview').addEventListener('scroll', queueBarPos, { passive: true });
+    window.addEventListener('resize', queueBarPos);
+    new ResizeObserver(queueBarPos).observe($('content-card'));
+
     function updateDrawUi() {
       const n = activeNote, regular = !!n && n.note_type === 'regular' && !n._lock, previewing = regular && previewId === n.id;
       const bar = $('draw-bar'), on = previewing && !!selDraw && !n.deleted_at && !!activeDrawings[selDraw];
       bar.classList.toggle('hidden', !on); bar.classList.toggle('flex', on);
-      $('note-preview').classList.toggle('draw-open', on);
-      document.querySelectorAll('#note-preview .dbox').forEach(b => { b.classList.toggle('sel', on && b.dataset.did === selDraw); b.classList.toggle('eraser', drawPrefs.tool === 'eraser'); });
+      if (drawPrefs.tool !== 'select') selStrokes = [];
+      document.querySelectorAll('#note-preview .dbox').forEach(b => { b.classList.toggle('sel', on && b.dataset.did === selDraw); b.classList.toggle('eraser', drawPrefs.tool === 'eraser'); b.classList.toggle('lasso', drawPrefs.tool === 'select'); });
       if (on) {
-        const d = activeDrawings[selDraw];
+        const d = activeDrawings[selDraw], lasso = drawPrefs.tool === 'select';
         bar.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === drawPrefs.tool)));
         bar.querySelectorAll('[data-align]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.align === d.align)));
         $('draw-colors').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === drawPrefs.color)));
         $('draw-sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.size === drawPrefs.size)));
         $('draw-undo').disabled = !(drawHist[selDraw] || []).length;
-        $('draw-colors').style.opacity = $('draw-sizes').style.opacity = drawPrefs.tool === 'eraser' ? '.4' : '';
+        $('draw-selgroup').classList.toggle('hidden', !lasso); $('draw-selgroup').classList.toggle('flex', lasso);
+        $('draw-del-sel').disabled = !selStrokes.length;
+        $('draw-colors').style.opacity = $('draw-sizes').style.opacity = drawPrefs.tool === 'eraser' || (lasso && !selStrokes.length) ? '.4' : '';
+        renderSel(selDraw); positionDrawBar();
       } else drawMsg('');
       updateDrawHint();
     }
-    $('draw-colors').innerHTML = DRAW_COLORS.map(c => `<button type="button" class="dswatch" data-color="${c}" aria-label="Colour ${c}" title="Colour" style="background:${c}" onmousedown="event.preventDefault()" onclick="setDrawPref({ color: '${c}', tool: 'pen' })"></button>`).join('');
-    $('draw-sizes').innerHTML = DRAW_SIZES.map(z => `<button type="button" class="dtool" data-size="${z}" title="Pen size ${z}" aria-label="Pen size ${z}" onmousedown="event.preventDefault()" onclick="setDrawPref({ size: ${z}, tool: 'pen' })"><span style="display:block;border-radius:50%;background:#44403c;width:${Math.min(z + 2, 14)}px;height:${Math.min(z + 2, 14)}px"></span></button>`).join('');
+    $('draw-colors').innerHTML = DRAW_COLORS.map(c => `<button type="button" class="dswatch" data-color="${c}" aria-label="Colour ${c}" title="Colour" style="background:${c}" onmousedown="event.preventDefault()" onclick="pickColor('${c}')"></button>`).join('');
+    $('draw-sizes').innerHTML = DRAW_SIZES.map(z => `<button type="button" class="dtool" data-size="${z}" title="Pen size ${z}" aria-label="Pen size ${z}" onmousedown="event.preventDefault()" onclick="pickSize(${z})"><span style="display:block;border-radius:50%;background:#44403c;width:${Math.min(z + 2, 14)}px;height:${Math.min(z + 2, 14)}px"></span></button>`).join('');
     function setDrawPref(patch) { Object.assign(drawPrefs, patch); try { localStorage.setItem('notes_draw', JSON.stringify(drawPrefs)); } catch {} updateDrawUi(); }
+    // With lines lassoed, a colour or size changes those lines; otherwise it is the pen's colour or size.
+    function pickColor(c) {
+      const d = activeDrawings[selDraw];
+      if (d && drawPrefs.tool === 'select' && selStrokes.length) { pushHist(selDraw); selStrokes.forEach(i => { d.strokes[i].c = c; }); setDrawPref({ color: c }); rerenderBox(selDraw); debouncedSave(); }
+      else setDrawPref({ color: c, tool: 'pen' });
+    }
+    function pickSize(z) {
+      const d = activeDrawings[selDraw];
+      if (d && drawPrefs.tool === 'select' && selStrokes.length) { pushHist(selDraw); selStrokes.forEach(i => { d.strokes[i].s = z; }); setDrawPref({ size: z }); rerenderBox(selDraw); debouncedSave(); }
+      else setDrawPref({ size: z, tool: 'pen' });
+    }
     function selectDrawing(id) {
-      selDraw = id && activeDrawings[id] ? id : null;
+      const next = id && activeDrawings[id] ? id : null;
+      if (next !== selDraw) selStrokes = [];
+      selDraw = next;
       updateDrawUi();
-      if (selDraw) { const b = $('note-preview').querySelector(`.dbox[data-did="${selDraw}"]`); if (b) b.scrollIntoView({ block: 'nearest' }); }
+      if (selDraw) { const b = boxEl(selDraw); if (b) b.scrollIntoView({ block: 'nearest' }); positionDrawBar(); }
     }
     function pushHist(id) { const h = drawHist[id] || (drawHist[id] = []); h.push(JSON.stringify(activeDrawings[id].strokes)); if (h.length > 40) h.shift(); }
     function drawUndo() {
       const id = selDraw, h = id && drawHist[id]; if (!h || !h.length) return;
-      activeDrawings[id].strokes = JSON.parse(h.pop()); rerenderBox(id); updateDrawUi(); drawMsg(''); debouncedSave();
+      activeDrawings[id].strokes = JSON.parse(h.pop()); selStrokes = []; rerenderBox(id); updateDrawUi(); drawMsg(''); debouncedSave();
     }
     function drawClear() {
       const id = selDraw; if (!id || !activeDrawings[id].strokes.length) return;
-      pushHist(id); activeDrawings[id].strokes = []; rerenderBox(id); updateDrawUi(); debouncedSave();
+      pushHist(id); activeDrawings[id].strokes = []; selStrokes = []; rerenderBox(id); updateDrawUi(); debouncedSave();
     }
     function setDrawAlign(a) {
       const d = activeDrawings[selDraw]; if (!d || d.align === a) return;
@@ -2223,78 +2310,145 @@
         replaceText(ta, s0, e0, pre + marker + post, s0 + pre.length + marker.length + post.length, s0 + pre.length + marker.length + post.length);
       }
       activeNote.content = joinContent(ta.value, activeDrawings);
-      previewId = n.id; selDraw = id; syncEditorMode(); updateDrawUi();
+      previewId = n.id; selDraw = id; selStrokes = []; syncEditorMode(); updateDrawUi();
       debouncedSave();
-      const b = $('note-preview').querySelector(`.dbox[data-did="${id}"]`); if (b) b.scrollIntoView({ block: 'center' });
+      const b = boxEl(id); if (b) b.scrollIntoView({ block: 'center' });
+      queueBarPos();
     }
     function markerRow(rows, id) { return rows.findIndex(r => { const m = DRAW_LINE.exec(r); return m && m[1] === id; }); }
     function deleteDrawing() {
       const id = selDraw, ta = $('note-content'); if (!id) return;
       const old = ta.value, oldDraw = activeDrawings[id], rows = old.split('\n'), at = markerRow(rows, id);
       if (at !== -1) { rows.splice(at, 1); if (at > 0 && at < rows.length + 0 && rows[at - 1] === '' && (rows[at] === '' || at === rows.length)) rows.splice(at, 1); }
-      ta.value = rows.join('\n'); delete activeDrawings[id]; delete drawHist[id]; selDraw = null;
+      ta.value = rows.join('\n'); delete activeDrawings[id]; delete drawHist[id]; selDraw = null; selStrokes = [];
       renderPreview(); debouncedSave();
       showUndo('Drawing box deleted.', () => { ta.value = old; activeDrawings[id] = oldDraw; selDraw = id; if (previewId === activeNote.id) renderPreview(); else updateDrawUi(); debouncedSave(); });
     }
-    // Moving a box up or down = moving its marker line past the paragraph above or below it, leaving blank lines as they were.
-    function moveDrawing(dir) {
-      const id = selDraw, ta = $('note-content'); if (!id) return;
-      const rows = ta.value.split('\n'), at = markerRow(rows, id); if (at === -1) return;
-      rows.splice(at, 1);
-      if (at > 0 && at < rows.length && rows[at - 1].trim() === '' && rows[at].trim() === '') rows.splice(at, 1);   // the gap it leaves
-      let k = at, passed = false;
-      if (dir < 0) { while (k > 0 && rows[k - 1].trim() === '') k--; while (k > 0 && rows[k - 1].trim() !== '') { k--; passed = true; } if (!passed) return; rows.splice(k, 0, `[[drawing:${id}]]`, ''); }
-      else { while (k < rows.length && rows[k].trim() === '') k++; while (k < rows.length && rows[k].trim() !== '') { k++; passed = true; } if (!passed) return; rows.splice(k, 0, '', `[[drawing:${id}]]`); }
-      ta.value = rows.join('\n'); renderPreview();
-      const b = $('note-preview').querySelector(`.dbox[data-did="${id}"]`); if (b) b.scrollIntoView({ block: 'nearest' });
-      debouncedSave();
+    // Moving a box = moving its marker line in the text. Arrows pass one paragraph; the drag handle drops it between any two blocks.
+    function placeMarker(id, line) {
+      const ta = $('note-content'), rows = ta.value.split('\n'), at = markerRow(rows, id); if (at === -1) return false;
+      const marker = `[[drawing:${id}]]`; let t = line;
+      rows.splice(at, 1); if (t > at) t--;
+      if (at < rows.length && rows[at].trim() === '' && (at === 0 || rows[at - 1].trim() === '')) { rows.splice(at, 1); if (t > at) t--; }   // the gap it leaves
+      t = Math.max(0, Math.min(t, rows.length));
+      rows.splice(t, 0, marker, '');
+      if (t > 0 && rows[t - 1].trim() !== '') rows.splice(t, 0, '');
+      const next = rows.join('\n'); if (next === ta.value) return false;
+      ta.value = next; return true;
     }
+    function moveDrawing(dir) {
+      const id = selDraw, ta = $('note-content'); if (!id) return false;
+      const rows = ta.value.split('\n'), at = markerRow(rows, id); if (at === -1) return false;
+      rows.splice(at, 1);
+      if (at < rows.length && rows[at].trim() === '' && (at === 0 || rows[at - 1].trim() === '')) rows.splice(at, 1);   // the gap it leaves
+      let k = at, passed = false;
+      if (dir < 0) { while (k > 0 && rows[k - 1].trim() === '') k--; while (k > 0 && rows[k - 1].trim() !== '') { k--; passed = true; } if (!passed) return false; rows.splice(k, 0, `[[drawing:${id}]]`, ''); }
+      else { while (k < rows.length && rows[k].trim() === '') k++; while (k < rows.length && rows[k].trim() !== '') { k++; passed = true; } if (!passed) return false; rows.splice(k, 0, '', `[[drawing:${id}]]`); }
+      ta.value = rows.join('\n'); renderPreview();
+      const b = boxEl(id); if (b) b.scrollIntoView({ block: 'nearest' });
+      queueBarPos(); debouncedSave(); return true;
+    }
+    // The arrow buttons keep moving the box while they are held down.
+    document.querySelectorAll('#draw-bar [data-move]').forEach(btn => {
+      let t1 = 0, t2 = 0, held = false;
+      const stop = () => { clearTimeout(t1); clearInterval(t2); held = false; if (barFrozen) { barFrozen = false; queueBarPos(); } };
+      const dir = +btn.dataset.move;
+      btn.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault(); held = true; barFrozen = true; try { btn.setPointerCapture(e.pointerId); } catch {}
+        if (!moveDrawing(dir)) { stop(); return; }
+        t1 = setTimeout(() => { t2 = setInterval(() => { if (!held || !moveDrawing(dir)) stop(); }, 200); }, 380);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => btn.addEventListener(ev, stop));
+      btn.addEventListener('click', e => { if (e.detail === 0) moveDrawing(dir); });   // from the keyboard
+    });
 
     // ---- pointer drawing (mouse, finger or pen) ----
-    function simplifyStroke(p, w, h) {   // drops points that sit on a straight run, so a stroke stays small
+    function simplifyStroke(p, eps) {   // drops points that sit on a straight run, so a stroke stays small
       const n = p.length / 2; if (n < 3) return p;
-      const X = i => p[2 * i] * w / 1000, Y = i => p[2 * i + 1] * h / 1000, keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
-      const stack = [[0, n - 1]];
+      const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const stack = [[0, n - 1]];
       while (stack.length) {
-        const [a, b] = stack.pop(); let md = 0, mi = -1; const dx = X(b) - X(a), dy = Y(b) - Y(a), len = Math.hypot(dx, dy) || 1e-9;
-        for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (X(i) - X(a)) - dx * (Y(i) - Y(a))) / len; if (d > md) { md = d; mi = i; } }
-        if (md > 0.6 && mi > -1) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+        const [a, b] = stack.pop(); let md = 0, mi = -1; const dx = p[2 * b] - p[2 * a], dy = p[2 * b + 1] - p[2 * a + 1], len = Math.hypot(dx, dy) || 1e-9;
+        for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (p[2 * i] - p[2 * a]) - dx * (p[2 * i + 1] - p[2 * a + 1])) / len; if (d > md) { md = d; mi = i; } }
+        if (md > eps && mi > -1) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
       }
       const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push(p[2 * i], p[2 * i + 1]);
       return out;
     }
-    const pointInBox = (e, rect) => [Math.round(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) * 1000), Math.round(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) * 1000)];
+    // pointer position in the box's own pixels (the box can be shown smaller than it is if the window is narrow)
+    const toBox = (e, g, clamp = true) => { const x = (e.clientX - g.rect.left) / g.sc, y = (e.clientY - g.rect.top) / g.sc; return clamp ? [r1(Math.min(g.d.w, Math.max(0, x))), r1(Math.min(g.d.h, Math.max(0, y)))] : [x, y]; };
     function segDist(px, py, ax, ay, bx, by) {
       const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
       return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
     }
     function eraseAt(g, e) {
-      const d = activeDrawings[g.id], r = g.rect, px = (e.clientX - r.left), py = (e.clientY - r.top), rad = 9 * (g.scale || 1);
-      const hit = st => { const p = st.p, W = r.width / 1000, H = r.height / 1000, reach = rad + st.s / 2;
-        if (p.length === 2) return Math.hypot(px - p[0] * W, py - p[1] * H) <= reach;
-        for (let i = 0; i + 3 < p.length; i += 2) if (segDist(px, py, p[i] * W, p[i + 1] * H, p[i + 2] * W, p[i + 3] * H) <= reach) return true; return false; };
+      const d = g.d, [x, y] = toBox(e, g, false), rad = 9 / g.sc;
+      const hit = st => { const p = st.p, reach = rad + st.s / 2;
+        if (p.length === 2) return Math.hypot(x - p[0], y - p[1]) <= reach;
+        for (let i = 0; i + 3 < p.length; i += 2) if (segDist(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]) <= reach) return true; return false; };
       const keep = d.strokes.filter(st => !hit(st));
       if (keep.length !== d.strokes.length) { if (!g.changed) { pushHist(g.id); g.changed = true; } d.strokes = keep; rerenderBox(g.id); }
     }
+    const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    function gestureBase(e, box, kind) {
+      const id = box.dataset.did, d = activeDrawings[id], rect = box.getBoundingClientRect();
+      return { kind, id, d, box, rect, sc: rect.width / d.w || 1, pid: e.pointerId };
+    }
     function startStroke(e, box) {
       const id = box.dataset.did, d = activeDrawings[id]; if (!d) return;
-      const rect = box.getBoundingClientRect(), g = { kind: 'draw', id, box, rect, pid: e.pointerId, scale: rect.width / (box.offsetWidth || rect.width), tool: drawPrefs.tool };
-      if (g.tool === 'pen') {
+      const tool = drawPrefs.tool, g = gestureBase(e, box, tool === 'pen' ? 'draw' : tool === 'eraser' ? 'erase' : 'lasso'), svg = box.querySelector('svg');
+      if (tool === 'pen') {
         if (drawBudget() >= DRAW_MAX_NUMBERS) { drawMsg('This note\'s drawings are full. Erase or clear something first.'); return; }
         drawMsg('');
-        g.stroke = { c: drawPrefs.color, s: drawPrefs.size, p: [...pointInBox(e, rect)] };
+        g.stroke = { c: drawPrefs.color, s: drawPrefs.size, p: [...toBox(e, g)] };
         g.line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-        for (const [k, v] of Object.entries({ fill: 'none', stroke: g.stroke.c, 'stroke-width': g.stroke.s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' })) g.line.setAttribute(k, v);
-        box.querySelector('svg').appendChild(g.line); g.pts = [`${g.stroke.p[0] / 1000},${g.stroke.p[1] / 1000}`]; g.pts.push(g.pts[0]); g.line.setAttribute('points', g.pts.join(' '));
+        for (const [k, v] of Object.entries({ fill: 'none', stroke: g.stroke.c, 'stroke-width': g.stroke.s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) g.line.setAttribute(k, v);
+        svg.appendChild(g.line); g.pts = [`${g.stroke.p[0]},${g.stroke.p[1]}`]; g.pts.push(g.pts[0]); g.line.setAttribute('points', g.pts.join(' '));
         g.lx = e.clientX; g.ly = e.clientY;
-      } else eraseAt(g, e);
+      } else if (tool === 'eraser') { selStrokes = []; eraseAt(g, e); }
+      else {
+        selStrokes = []; renderSel(id); updateDrawUi();
+        g.poly = [toBox(e, g)]; g.line = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        for (const [k, v] of Object.entries({ fill: 'rgba(245,158,11,0.10)', stroke: '#d97706', 'stroke-width': 1.5 / g.sc, 'stroke-dasharray': `${5 / g.sc} ${4 / g.sc}`, 'stroke-linejoin': 'round' })) g.line.setAttribute(k, v);
+        svg.appendChild(g.line); g.line.setAttribute('points', g.poly[0].join(','));
+      }
       drawGesture = g; try { box.setPointerCapture(e.pointerId); } catch {}
     }
     function startResize(e, box) {
-      const id = box.dataset.did, d = activeDrawings[id]; if (!d) return;
-      const rect = box.getBoundingClientRect();
-      drawGesture = { kind: 'resize', id, box, pid: e.pointerId, x0: e.clientX, y0: e.clientY, w0: d.w, h0: d.h, scale: rect.width / (box.offsetWidth || rect.width) || 1, handle: e.target.closest('.dhandle') };
-      try { drawGesture.handle.setPointerCapture(e.pointerId); } catch {}
+      const g = gestureBase(e, box, 'resize'); if (!g.d) return;
+      Object.assign(g, { x0: e.clientX, y0: e.clientY, w0: g.d.w, h0: g.d.h, handle: e.target.closest('.dhandle') });
+      drawGesture = g; try { g.handle.setPointerCapture(e.pointerId); } catch {}
+    }
+    function startSelMove(e, box) {
+      const g = gestureBase(e, box, 'selmove'); if (!g.d || !selStrokes.length) return;
+      Object.assign(g, { x0: e.clientX, y0: e.clientY, bb: strokeBounds(g.d, selStrokes), el: e.target.closest('.dsel'), lines: selStrokes.map(i => box.querySelector(`polyline[data-i="${i}"]`)) });
+      drawGesture = g; try { g.el.setPointerCapture(e.pointerId); } catch {}
+    }
+    function startSelScale(e, box, corner) {
+      const g = gestureBase(e, box, 'selscale'); if (!g.d || !selStrokes.length) return;
+      const bb = strokeBounds(g.d, selStrokes), ax = corner.includes('w') ? bb.x1 : bb.x0, ay = corner.includes('n') ? bb.y1 : bb.y0, [px, py] = toBox(e, g, false);
+      Object.assign(g, { bb, ax, ay, d0: Math.max(4, Math.hypot(px - ax, py - ay)), k: 1, el: e.target.closest('.dsel'), lines: selStrokes.map(i => box.querySelector(`polyline[data-i="${i}"]`)) });
+      drawGesture = g; try { e.target.setPointerCapture(e.pointerId); } catch {}
+    }
+    // Dragging the grip drops the box between two blocks of text; the side of the page you drop on sets Left, Center or Right.
+    function startMoveBox(e, box) {
+      const g = gestureBase(e, box, 'movebox'); if (!g.d) return;
+      const ghost = document.createElement('div'); ghost.id = 'drag-ghost'; ghost.style.width = g.rect.width + 'px'; ghost.style.height = g.rect.height + 'px'; document.body.appendChild(ghost);
+      const line = document.createElement('div'); line.id = 'drop-line'; $('note-preview').appendChild(line);
+      Object.assign(g, { ghost, drop: line, handle: e.target.closest('.dmove') }); box.style.opacity = '0.35';
+      drawGesture = g; try { g.handle.setPointerCapture(e.pointerId); } catch {}
+      moveBoxTo(g, e);
+    }
+    function moveBoxTo(g, e) {
+      const pv = $('note-preview'), pr = pv.getBoundingClientRect();
+      g.ghost.style.left = (e.clientX - g.rect.width / 2) + 'px'; g.ghost.style.top = (e.clientY - g.rect.height / 2) + 'px';
+      if (e.clientY < pr.top + 36) pv.scrollTop -= 14; else if (e.clientY > pr.bottom - 36) pv.scrollTop += 14;
+      const blocks = [...pv.children].filter(el => el.dataset.l !== undefined && el !== g.box);
+      let target = null;
+      for (const el of blocks) { const r = el.getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { target = { line: +el.dataset.l, y: r.top }; break; } }
+      if (!target) { const last = blocks[blocks.length - 1]; target = last ? { line: +last.dataset.l + +last.dataset.n, y: last.getBoundingClientRect().bottom } : { line: 0, y: pr.top + 16 }; }
+      g.target = target; g.drop.style.top = (target.y - pr.top + pv.scrollTop - 2) + 'px';
+      const frac = (e.clientX - pr.left) / pr.width; g.alignTo = frac < 0.34 ? 'left' : frac > 0.66 ? 'right' : 'center';
     }
     const pvEl = $('note-preview');
     pvEl.addEventListener('pointerdown', e => {
@@ -2302,38 +2456,89 @@
       const box = e.target.closest('.dbox.dedit');
       if (!box || (e.pointerType === 'mouse' && e.button !== 0)) return;
       if (e.target.closest('.dhandle')) { e.preventDefault(); startResize(e, box); return; }
-      if (box.dataset.did === selDraw) { e.preventDefault(); startStroke(e, box); }   // a first click only selects the box
+      if (box.dataset.did !== selDraw) return;   // a first click only selects the box
+      if (e.target.closest('.dmove')) { e.preventDefault(); startMoveBox(e, box); return; }
+      const h = e.target.closest('.dsel-h'); if (h) { e.preventDefault(); startSelScale(e, box, h.dataset.c); return; }
+      if (e.target.closest('.dsel')) { e.preventDefault(); startSelMove(e, box); return; }
+      e.preventDefault(); startStroke(e, box);
     });
     pvEl.addEventListener('pointermove', e => {
       const g = drawGesture; if (!g || e.pointerId !== g.pid) return;
+      if (g.kind === 'movebox') { moveBoxTo(g, e); return; }
       if (g.kind === 'resize') {
-        const d = activeDrawings[g.id], dx = (e.clientX - g.x0) / g.scale, dy = (e.clientY - g.y0) / g.scale;
-        const maxW = Math.max(80, pvEl.clientWidth - 34);
+        const d = g.d, dx = (e.clientX - g.x0) / g.sc, dy = (e.clientY - g.y0) / g.sc, maxW = Math.max(80, pvEl.clientWidth - 34);
         const w = Math.round(Math.min(maxW, Math.max(60, g.w0 + (d.align === 'right' ? -dx : d.align === 'center' ? 2 * dx : dx)))), h = Math.round(Math.min(2000, Math.max(40, g.h0 + dy)));
-        g.w = w; g.h = h; g.box.style.width = w + 'px'; g.box.style.aspectRatio = `${w} / ${h}`; return;
+        g.w = w; g.h = h; g.shift = d.align === 'right' ? w - g.w0 : d.align === 'center' ? (w - g.w0) / 2 : 0;
+        g.box.style.width = w + 'px'; g.box.style.aspectRatio = `${w} / ${h}`;
+        g.box.querySelector('svg').setAttribute('viewBox', `${-g.shift} 0 ${w} ${h}`);   // what is drawn stays where it is; only the room around it changes
+        return;
+      }
+      if (g.kind === 'selmove') {
+        let dx = (e.clientX - g.x0) / g.sc, dy = (e.clientY - g.y0) / g.sc;
+        dx = Math.max(10 - g.bb.x1, Math.min(g.d.w - 10 - g.bb.x0, dx)); dy = Math.max(10 - g.bb.y1, Math.min(g.d.h - 10 - g.bb.y0, dy));
+        g.dx = dx; g.dy = dy; g.lines.forEach(l => l && l.setAttribute('transform', `translate(${dx} ${dy})`));
+        placeSel(g.el, g.d, { x0: g.bb.x0 + dx, y0: g.bb.y0 + dy, x1: g.bb.x1 + dx, y1: g.bb.y1 + dy }); return;
+      }
+      if (g.kind === 'selscale') {
+        const [px, py] = toBox(e, g, false);
+        let k = Math.hypot(px - g.ax, py - g.ay) / g.d0; const bw = g.bb.x1 - g.bb.x0, bh = g.bb.y1 - g.bb.y0;
+        k = Math.max(0.1, Math.min(k, 2000 / Math.max(bw, bh, 1))); g.k = k;
+        g.lines.forEach(l => l && l.setAttribute('transform', `translate(${g.ax} ${g.ay}) scale(${k}) translate(${-g.ax} ${-g.ay})`));
+        placeSel(g.el, g.d, { x0: g.ax + (g.bb.x0 - g.ax) * k, x1: g.ax + (g.bb.x1 - g.ax) * k, y0: g.ay + (g.bb.y0 - g.ay) * k, y1: g.ay + (g.bb.y1 - g.ay) * k }); return;
       }
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       for (const ev of (evs.length ? evs : [e])) {
-        if (g.tool === 'eraser') { eraseAt(g, ev); continue; }
+        if (g.kind === 'erase') { eraseAt(g, ev); continue; }
+        if (g.kind === 'lasso') { const pt = toBox(ev, g); const last = g.poly[g.poly.length - 1]; if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) * g.sc >= 2) g.poly.push(pt); continue; }
         if (Math.hypot(ev.clientX - g.lx, ev.clientY - g.ly) < 1.5) continue;
         g.lx = ev.clientX; g.ly = ev.clientY;
-        const [x, y] = pointInBox(ev, g.rect); g.stroke.p.push(x, y); g.pts[g.pts.length - 1] = `${x / 1000},${y / 1000}`; g.pts.push(g.pts[g.pts.length - 1]);
+        const [x, y] = toBox(ev, g); g.stroke.p.push(x, y); g.pts[g.pts.length - 1] = `${x},${y}`; g.pts.push(`${x},${y}`);
       }
-      if (g.tool === 'pen') g.line.setAttribute('points', g.pts.join(' '));
+      if (g.kind === 'draw') g.line.setAttribute('points', g.pts.join(' '));
+      else if (g.kind === 'lasso') g.line.setAttribute('points', g.poly.map(q => q.join(',')).join(' '));
     });
     function endGesture(e) {
       const g = drawGesture; if (!g || e.pointerId !== g.pid) return;
-      drawGesture = null;
-      if (g.kind === 'resize') {
-        if (g.w) { const d = activeDrawings[g.id]; d.w = g.w; d.h = g.h; renderPreview(); debouncedSave(); }
+      drawGesture = null; const id = g.id, d = g.d;
+      if (g.kind === 'movebox') {
+        g.ghost.remove(); g.drop.remove(); g.box.style.opacity = '';
+        if (g.target && e.type === 'pointerup') {
+          const moved = placeMarker(id, g.target.line), realign = g.alignTo && g.alignTo !== d.align;
+          if (realign) d.align = g.alignTo;
+          if (moved || realign) { renderPreview(); const b = boxEl(id); if (b) b.scrollIntoView({ block: 'nearest' }); queueBarPos(); debouncedSave(); }
+        }
         return;
       }
-      if (g.tool === 'eraser') { if (g.changed) { updateDrawUi(); debouncedSave(); } return; }
-      const d = activeDrawings[g.id], p = simplifyStroke(g.stroke.p, g.rect.width / g.scale, g.rect.height / g.scale);
+      if (g.kind === 'resize') {
+        if (g.w) {
+          if (g.shift) for (const st of d.strokes) for (let k = 0; k < st.p.length; k += 2) st.p[k] = r1(st.p[k] + g.shift);
+          d.w = g.w; d.h = g.h; renderPreview(); debouncedSave();
+        }
+        return;
+      }
+      if (g.kind === 'selmove') {
+        if (g.dx || g.dy) { pushHist(id); for (const i of selStrokes) { const p = d.strokes[i].p; for (let k = 0; k < p.length; k += 2) { p[k] = r1(p[k] + g.dx); p[k + 1] = r1(p[k + 1] + g.dy); } } debouncedSave(); }
+        rerenderBox(id); updateDrawUi(); return;
+      }
+      if (g.kind === 'selscale') {
+        if (Math.abs(g.k - 1) > 0.005) {
+          pushHist(id);
+          for (const i of selStrokes) { const st = d.strokes[i], p = st.p; for (let k = 0; k < p.length; k += 2) { p[k] = r1(g.ax + (p[k] - g.ax) * g.k); p[k + 1] = r1(g.ay + (p[k + 1] - g.ay) * g.k); } st.s = Math.min(40, Math.max(0.5, Math.round(st.s * g.k * 2) / 2)); }
+          debouncedSave();
+        }
+        rerenderBox(id); updateDrawUi(); return;
+      }
+      if (g.kind === 'erase') { if (g.changed) { updateDrawUi(); debouncedSave(); } return; }
+      if (g.kind === 'lasso') {
+        g.line.remove();
+        if (g.poly.length >= 3) selStrokes = d.strokes.map((st, i) => { let inside = 0, tot = 0; for (let k = 0; k < st.p.length; k += 2) { tot++; if (inPoly(st.p[k], st.p[k + 1], g.poly)) inside++; } return inside / tot >= 0.5 ? i : -1; }).filter(i => i >= 0);
+        renderSel(id); updateDrawUi(); return;
+      }
+      const p = simplifyStroke(g.stroke.p, 0.6 / g.sc).map(r1);
       g.line.remove();
       if (drawBudget() + p.length > DRAW_MAX_NUMBERS) { drawMsg('This note\'s drawings are full. Erase or clear something first.'); return; }
-      pushHist(g.id); d.strokes.push({ c: g.stroke.c, s: g.stroke.s, p });
-      rerenderBox(g.id); updateDrawUi(); debouncedSave();
+      pushHist(id); d.strokes.push({ c: g.stroke.c, s: g.stroke.s, p });
+      rerenderBox(id); updateDrawUi(); debouncedSave();
     }
     pvEl.addEventListener('pointerup', endGesture);
     pvEl.addEventListener('pointercancel', endGesture);
@@ -2342,6 +2547,9 @@
       const box = e.target.closest('.dbox.dedit');
       if (box && !e.target.closest('.dhandle')) { if (box.dataset.did !== selDraw) selectDrawing(box.dataset.did); }
       else if (!box && selDraw) selectDrawing(null);
+    });
+    document.addEventListener('keydown', e => {   // Delete removes lassoed lines
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selDraw && selStrokes.length && !e.target.closest('input, textarea, select')) { e.preventDefault(); deleteSelectedStrokes(); }
     });
 
     // ---- the hint strip: tells people how Edit and Preview relate to drawings ----
