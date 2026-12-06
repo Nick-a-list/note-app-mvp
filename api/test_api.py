@@ -921,3 +921,36 @@ def test_the_layout_column_is_added_to_an_older_database():
     assert "layout" not in {c["name"] for c in inspect(old).get_columns("notes")}
     init_schema(old)
     assert "layout" in {c["name"] for c in inspect(old).get_columns("notes")}
+
+
+def test_the_home_screen_manifest_and_icons_are_served(client):
+    r = client.get("/manifest.webmanifest")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/manifest+json")
+    m = r.json()
+    assert m["display"] == "standalone" and m["start_url"] == "/" and m["short_name"] == "Notes"
+    assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
+    for icon in m["icons"]:
+        got = client.get(icon["src"])
+        assert got.status_code == 200 and got.headers["content-type"] == "image/png"
+        assert got.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert client.get("/icons/apple-touch-icon.png").status_code == 200
+    assert client.get("/favicon.ico").status_code == 200
+
+
+def test_only_the_listed_icons_can_be_fetched(client):
+    for name in ["../index.html", "..%2Findex.html", "secret.png", "icon-512.png/../../x"]:
+        assert client.get("/icons/" + name).status_code in (404, 307, 308)
+    assert client.get("/icons/index.html").status_code == 404
+
+
+def test_the_page_links_the_manifest_and_icon(client):
+    html = client.get("/").text
+    assert 'rel="manifest"' in html and "apple-touch-icon" in html and "viewport-fit=cover" in html
+    assert 'name="apple-mobile-web-app-capable"' in html
+
+
+def test_the_manifest_and_icons_also_work_through_the_vercel_rewrite(client):
+    assert client.get("/api/index?__path=/manifest.webmanifest").json()["short_name"] == "Notes"
+    r = client.get("/api/index?__path=/icons/icon-192.png")
+    assert r.status_code == 200 and r.content[:4] == b"\x89PNG"

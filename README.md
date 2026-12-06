@@ -38,6 +38,9 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 - **Note limit:** an account can hold up to 2,000 notes, Recently Deleted included (enforced on the server). Bulk actions on big selections are sent in batches, and duplicating more than 50 notes asks first
 - **Search:** find notes by title or content (done in the browser, because the server only holds encrypted text)
 - **Automatic end-to-end encryption:** note titles, text, and todo items are encrypted in the browser before they are saved. There is nothing to switch on, see [How encryption works](#how-encryption-works)
+- **iPad home-screen app:** open the site in Safari, tap Share, then Add to Home Screen. It then opens full screen with no address or search bar, uses the Notes icon, respects the notch and home bar, and fits an iPad Air upright (820 wide) and sideways (1180 wide). Upright, the folders and notes lists slide over the note instead of squeezing it, touch targets are bigger, fields never trigger Safari's zoom, and the selected folder gets up/down buttons because there is no mouse to drag with
+- **Apple Pencil palm rejection:** while the Pencil is on the screen, and for a moment after it lifts, touches by a resting hand are discarded before the app sees them, so a palm cannot scroll, select or press anything. After a Pencil has been used, fingers scroll instead of drawing in a drawing box (Settings, General lets you choose Automatic, Pencil only, or Pencil and finger)
+- **Downloads on iPad:** backups and other files open a Share card (Save to Files), and the PDF hint explains the iPad print screen. Closing the home-screen app locks your notes again, so you type your password when you open it; there is no offline mode
 
 ## Tech Stack
 
@@ -62,7 +65,8 @@ Built for CS 4800 (Software Engineering with AI) by Nicholas Barkero.
 │   └── test_api.py     # API tests
 ├── static/
 │   ├── index.html      # Frontend (login screen + notes app)
-│   └── admin.html      # Owner-only metrics page (/admin)
+│   ├── admin.html      # Owner-only metrics page (/admin)
+│   └── icons/          # Notes app icon (home screen, favicon, manifest)
 ├── .github/workflows/
 │   └── ci.yml          # Continuous integration
 ├── requirements.txt
@@ -99,7 +103,7 @@ To use PostgreSQL instead, set the `DATABASE_URL` environment variable to your c
 pytest api/test_api.py -v
 ```
 
-Tests use an in-memory SQLite database, so they don't touch any real data.
+Tests use an in-memory SQLite database, so they don't touch any real data. They include the home-screen manifest and icon routes.
 
 ## API Overview
 

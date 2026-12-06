@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>Notes</title>
+  <!-- Home-screen app (iPad: Share, then Add to Home Screen). It opens full screen, without Safari's address bar. -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <meta name="theme-color" content="#1c1917" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Notes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     .wp-default-paper {
@@ -186,6 +196,55 @@
     .panel-folders { width: 16rem; }
     .panel-list { width: 20rem; }
     .panel.collapsed { width: 0; }
+    /* ---- iPad and other touch screens ---- */
+    html { -webkit-text-size-adjust: 100%; }
+    body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    body.h-screen { height: 100vh; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .touch-only { display: none; }
+    .mv-up::before { content: '\25B2'; } .mv-down::before { content: '\25BC'; }
+    @media (hover: none) {
+      .touch-only { display: inline-flex; }
+      #folders-list .group button.opacity-0 { opacity: 1; }   /* there is no hover on a touch screen, so the folder's delete button stays visible */
+    }
+    @media (pointer: coarse) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select { font-size: 16px !important; }   /* below 16px iPad Safari zooms the page when a field is tapped */
+      #note-title { font-size: 1.5rem !important; }
+      .md-btn, #md-toggle { min-height: 40px; min-width: 40px; }
+      .dtool { min-height: 40px; min-width: 40px; font-size: 14px; }
+      .dswatch { width: 30px; height: 30px; }
+      .dhandle { width: 28px; height: 28px; right: -14px; bottom: -14px; }
+      .dbox.d-right .dhandle { left: -14px; }
+      .dmove { width: 32px; height: 32px; left: -16px; top: -16px; font-size: 16px; }
+      .dsel-h { width: 22px; height: 22px; } .dsel-h[data-c="nw"] { left: -12px; top: -12px; } .dsel-h[data-c="se"] { right: -12px; bottom: -12px; } .dsel-h[data-c="ne"] { right: -12px; top: -12px; } .dsel-h[data-c="sw"] { left: -12px; bottom: -12px; }
+      .side-row > *, .side-row > button { min-height: 44px; }
+      .note-row { min-height: 56px; }
+      #toggle-folders, #toggle-notes { min-height: 40px; min-width: 44px; }
+      #panel-notes button, #editor-workspace > div:first-of-type button, #more-btn, #delete-btn { min-height: 40px; }
+      #folder-wp-btn, #note-wp-btn { min-height: 40px; }
+      [aria-label='Note actions'] { min-width: 40px; }
+      .modal-btn, #settings-modal button, #print-hint-modal button, #welcome-modal button { min-height: 40px; }
+      .dbox.dedit.sel, .dsel { touch-action: none; }
+    }
+    html.finger-nodraw .dbox.dedit.sel { touch-action: pan-y pinch-zoom; }   /* with a Pencil in use, a finger scrolls over a box instead of drawing in it */
+    /* On a narrow screen (iPad upright) the two columns slide over the note instead of squeezing it. */
+    #panel-scrim { display: none; }
+    .narrow-only { display: none; }
+    @media (max-width: 1099px) {
+      .panel { position: fixed; top: 0; bottom: 0; z-index: 40; box-shadow: 6px 0 28px rgba(0, 0, 0, 0.28); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+      .panel.collapsed { box-shadow: none; }
+      .panel-folders { left: 0; }
+      .panel-list { left: 0; }
+      body.folders-open .panel-list { left: 16rem; }
+      #panel-scrim.show { display: block; }
+      .narrow-only { display: inline-flex; }
+    }
+    /* Sideways iPad (1100 to 1399 wide): the notes list stays beside the note, only the folders slide over. */
+    @media (min-width: 1100px) and (max-width: 1399px) {
+      .panel-folders { position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; box-shadow: 6px 0 28px rgba(0, 0, 0, 0.28); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+      .panel-folders.collapsed { box-shadow: none; }
+      #panel-scrim.show { display: block; }
+      .narrow-only { display: inline-flex; }
+    }
     .animate-panels .panel { transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1); }
     @media (prefers-reduced-motion: reduce) { .animate-panels .panel { transition: none; } }
   </style>
@@ -216,6 +275,7 @@
     </div>
   </div>
 
+  <div id="panel-scrim" class="fixed inset-0 z-30 bg-black/30" onclick="closePanelsNarrow()"></div>
   <aside id="panel-folders" class="panel panel-folders bg-stone-900 text-stone-100 select-none flex flex-col">
   <div class="w-64 flex-1 min-h-0 flex flex-col">
     <div class="flex-1 min-h-0 space-y-6 overflow-y-auto thin-scroll thin-scroll-dark px-4 pt-4 pb-2">
@@ -254,10 +314,13 @@
   <div class="w-80 flex-1 min-h-0 flex flex-col border-r border-stone-200">
     <div class="p-3 border-b border-stone-200 space-y-2">
       <div class="flex items-center justify-between">
-        <h2 id="current-view-title" class="font-semibold text-stone-800 truncate">All Notes</h2>
-        <div id="create-btns" class="flex gap-1">
-          <button onclick="createNewNote('regular')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium rounded shadow-sm">+ Note</button>
-          <button onclick="createNewNote('todo')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded shadow-sm">+ Todo</button>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <button id="narrow-folders-btn" onclick="setPanel('folders', true)" aria-label="Show folders" title="Folders" class="narrow-only items-center justify-center h-7 px-1.5 rounded border border-stone-200 bg-stone-100 text-stone-600 text-xs font-medium"><svg class="w-4 h-4 mr-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Folders</button>
+          <h2 id="current-view-title" class="font-semibold text-stone-800 truncate">All Notes</h2>
+        </div>
+        <div id="create-btns" class="flex gap-1 shrink-0">
+          <button onclick="createNewNote('regular')" class="whitespace-nowrap shrink-0 px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium rounded shadow-sm">+ Note</button>
+          <button onclick="createNewNote('todo')" class="whitespace-nowrap shrink-0 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded shadow-sm">+ Todo</button>
         </div>
         <button id="select-all-btn" onclick="toggleSelectAll()" class="hidden text-xs font-medium text-amber-600 hover:underline px-1">Select All</button>
       </div>
@@ -468,15 +531,28 @@
   <div id="print-root" aria-hidden="true"></div>
 
   <!-- Before the browser's print window opens -->
+  <div id="file-ready-modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closeFileReady()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center" role="dialog" aria-modal="true" aria-labelledby="file-ready-title">
+      <h3 id="file-ready-title" class="text-lg font-semibold text-stone-900">Your file is ready</h3>
+      <p id="file-ready-name" class="mt-1 text-sm text-stone-600 break-all"></p>
+      <p class="mt-2 text-xs text-stone-500 leading-relaxed">Tap Share, then choose <strong>Save to Files</strong>.</p>
+      <div class="mt-4 flex flex-col gap-2">
+        <button type="button" onclick="shareReadyFile()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-lg">Share</button>
+        <a id="file-ready-open" class="hidden text-sm text-amber-700 underline py-1" target="_blank" rel="noopener">Open the file</a>
+        <button type="button" onclick="closeFileReady()" class="px-4 py-2 text-sm font-medium rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200">Close</button>
+      </div>
+    </div>
+  </div>
   <div id="print-hint-modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-4" onclick="if (event.target === this) closePrintHint(false)">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" role="dialog" aria-modal="true" aria-labelledby="print-hint-title">
       <h3 id="print-hint-title" class="text-lg font-semibold text-stone-900">Save as PDF</h3>
       <p class="mt-2 text-sm text-stone-600 leading-relaxed">Your browser's print window is about to open.</p>
       <ul class="mt-2 text-sm text-stone-600 leading-relaxed list-disc pl-5 space-y-1">
-        <li>Choose <strong>Save as PDF</strong> as the destination.</li>
-        <li>If you see a date or web address in the page margins, turn off <strong>Headers and footers</strong> in the print window.</li>
+        <li class="ph-desk">Choose <strong>Save as PDF</strong> as the destination.</li>
+        <li class="ph-desk">If you see a date or web address in the page margins, turn off <strong>Headers and footers</strong> in the print window.</li>
+        <li class="ph-ios hidden">On the print screen, pinch outward on the page preview to open it as a PDF, then tap <strong>Share</strong> and <strong>Save to Files</strong>.</li>
         <li id="print-hint-multi" class="hidden">All the notes you picked go into <strong>one PDF</strong>, each starting on a new page.</li>
-        <li>The file is named after the note's title.</li>
+        <li class="ph-desk">The file is named after the note's title.</li>
       </ul>
       <label class="mt-4 flex items-center gap-2 text-xs text-stone-500 cursor-pointer"><input id="print-hint-skip" type="checkbox" class="accent-amber-500"> Don't show this again</label>
       <div class="mt-4 flex justify-end gap-2">
@@ -528,6 +604,13 @@
           <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="sort" value="title" onchange="setSort(this.value)" class="accent-amber-500"> Title (A–Z)</label>
         </div>
         <label class="flex items-center gap-2.5 mt-3 text-sm cursor-pointer"><input id="sort-reverse" type="checkbox" onchange="setReverse(this.checked)" class="accent-amber-500"> <span id="sort-reverse-text">Reverse the order</span></label>
+        <h4 class="text-sm font-semibold text-stone-800 mt-5">Drawing with a finger</h4>
+        <p class="text-xs text-stone-500 mt-0.5 leading-relaxed">For iPad. A resting hand is ignored while you write with an Apple Pencil, and with this you can also make fingers scroll and select instead of draw.</p>
+        <div id="fingers-options" role="radiogroup" aria-label="Drawing with a finger" class="mt-2 space-y-1">
+          <label class="flex items-start gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="fingers" value="auto" onchange="setFingers(this.value)" class="accent-amber-500 mt-1"> <span>Automatic <span class="text-xs text-stone-500">(fingers stop drawing once an Apple Pencil has been used)</span></span></label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="fingers" value="on" onchange="setFingers(this.value)" class="accent-amber-500"> Pencil only</label>
+          <label class="flex items-center gap-2.5 py-1 text-sm cursor-pointer"><input type="radio" name="fingers" value="off" onchange="setFingers(this.value)" class="accent-amber-500"> Pencil and finger</label>
+        </div>
         <p class="text-xs text-stone-500 mt-4 leading-relaxed">Global and bookmarked notes always stay at the top. Top 20 Most Used and Recently Deleted keep their own order. A note you have not opened yet counts from the day it was created. You can also change the sort with the sort button next to the search box. This is saved in this browser.</p>
       </div>
 
@@ -591,6 +674,15 @@
             <li>To move or resize the drawing itself, pick <strong>Lasso</strong> and draw a loop around the lines. Drag the dashed frame to move them, drag a corner to resize them, or pick a colour or size to change them. <strong>Delete lines</strong> removes them.</li>
             <li><strong>Left</strong> and <strong>Right</strong> make the text wrap around the box; <strong>Center</strong> puts it on its own line. To move the box through the text, hold the <strong>&#9650; &#9660;</strong> arrows, or drag the round grip on its top-left corner and drop it where you want it.</li>
             <li>In <strong>Edit</strong> mode a box is just a line like <strong>[[drawing:abc123]]</strong>. Switch to Preview to draw and to see the text wrap around it. PDFs look like Preview.</li>
+          </ul>
+        </section>
+        <section>
+          <h4 class="font-semibold text-stone-900">On an iPad</h4>
+          <ul class="list-disc pl-5 mt-1 space-y-1">
+            <li>Open this site in <strong>Safari</strong>, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Open Notes from its icon and it fills the screen like an app.</li>
+            <li>Held upright, the folders and notes lists slide over the note: use the two buttons at the top left, and pick a note to get the whole page back.</li>
+            <li>With an <strong>Apple Pencil</strong>, a resting hand is ignored while you write or draw. Once a Pencil has been used, fingers stop drawing and scroll instead; change this in Settings, General.</li>
+            <li>Closing the app locks your notes again, so you type your password when you reopen it. To save a PDF, use <strong>Share</strong> on the print screen; backups show a <strong>Share</strong> button.</li>
           </ul>
         </section>
         <section>
@@ -664,16 +756,25 @@
 
     // ===================== Preferences (kept in this browser) =====================
     const PREFS_KEY = 'notes_prefs';
-    let prefs = { sort: 'edited', reverse: false, shortcuts: true };
+    let prefs = { sort: 'edited', reverse: false, shortcuts: true, fingers: 'auto' };
     try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch {}
     if (!['edited', 'created', 'opened', 'views', 'title'].includes(prefs.sort)) prefs.sort = 'edited';
+    if (!['auto', 'on', 'off'].includes(prefs.fingers)) prefs.fingers = 'auto';
     const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
     const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);   // iPadOS says it is a Mac
+    const IS_STANDALONE = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
 
     // ===================== Folders and notes columns (slide open / closed) =====================
     const PANEL_KEY = 'notes_panels';
-    let panels = { folders: true, notes: true };
-    try { Object.assign(panels, JSON.parse(localStorage.getItem(PANEL_KEY) || '{}')); } catch {}
+    // On a wide screen the two columns push the note along and are remembered. On a narrow one (iPad upright) they slide over it,
+    // start closed, and are not remembered, because you pick a note and want the whole page.
+    const narrowMq = window.matchMedia('(max-width: 1099px)'), midMq = window.matchMedia('(min-width: 1100px) and (max-width: 1399px)');
+    const isNarrow = () => narrowMq.matches, isMid = () => midMq.matches, isOverlay = () => isNarrow() || isMid();
+    const panelsWide = { folders: true, notes: true }, panelsNarrow = { folders: false, notes: false }, panelsMid = { folders: false, notes: true };
+    try { Object.assign(panelsWide, JSON.parse(localStorage.getItem(PANEL_KEY) || '{}')); } catch {}
+    const panelsFor = () => isNarrow() ? panelsNarrow : isMid() ? panelsMid : panelsWide;
+    let panels = panelsFor();
     function applyPanels() {
       for (const [key, label] of [['folders', 'folders'], ['notes', 'notes']]) {
         const open = !!panels[key], el = $('panel-' + key), btn = $('toggle-' + key);
@@ -684,13 +785,22 @@
         btn.setAttribute('aria-pressed', String(open));
         btn.title = btn.ariaLabel = (open ? 'Hide ' : 'Show ') + label;
       }
+      document.body.classList.toggle('folders-open', !!panels.folders);
+      $('panel-scrim').classList.toggle('show', (isNarrow() && (!!panels.folders || !!panels.notes)) || (isMid() && !!panels.folders));
     }
     function setPanel(which, open) {
       panels[which] = open;
-      try { localStorage.setItem(PANEL_KEY, JSON.stringify(panels)); } catch {}
+      if (panels === panelsWide) { try { localStorage.setItem(PANEL_KEY, JSON.stringify(panelsWide)); } catch {} }
       applyPanels(); updateChrome();
     }
     const togglePanel = which => setPanel(which, !panels[which]);
+    // The slide-over columns go away when you tap outside them. (Sideways, the notes list stays where it is.)
+    function closePanelsNarrow() { if (!isOverlay()) return; panels.folders = false; if (isNarrow()) panels.notes = false; applyPanels(); updateChrome(); }
+    // After picking a folder its notes are shown; after picking a note the page is given back to the note.
+    function afterPickFolderNarrow() { if (isNarrow()) { panels.folders = false; panels.notes = true; applyPanels(); } else if (isMid()) { panels.folders = false; panels.notes = true; applyPanels(); } }
+    function afterPickNoteNarrow() { if (isNarrow()) { panels.folders = false; panels.notes = false; applyPanels(); } else if (isMid() && panels.folders) { panels.folders = false; applyPanels(); } }
+    const onModeChange = () => { panels = panelsFor(); applyPanels(); if (typeof updateChrome === 'function') updateChrome(); };
+    narrowMq.addEventListener('change', onModeChange); midMq.addEventListener('change', onModeChange);
     applyPanels();
     // Switch the slide animation on only after the first paint, so the page doesn't animate into place when it loads.
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('animate-panels')));
@@ -896,6 +1006,7 @@
       await viewLoad;
       restoring = false;
       if (Number.isInteger(last.note) && !activeNote && notes.some(n => n.id === last.note)) await openNote(last.note);
+      if (isNarrow() && !activeNote) { panels.notes = true; applyPanels(); }   // nothing open yet: show the list
       updateChrome();   // saves the position
       try { if (localStorage.getItem(welcomeKey(user.username))) showWelcome(); } catch {}
     }
@@ -941,6 +1052,7 @@
         <li class="side-row" draggable="true" data-fid="${f.id}">
           <div role="button" tabindex="0" onclick="selectFolder(${f.id})" onkeydown="if (event.key === 'Enter') selectFolder(${f.id})" title="Drag to reorder" class="group w-full text-left px-3 py-1.5 rounded hover:bg-stone-800 cursor-pointer flex items-center gap-2 ${currentFolderId === f.id ? 'bg-stone-800 text-amber-400 font-semibold' : ''}">
             ${FOLDER_ICON}<span class="truncate">${esc(f.name)}</span>
+            ${currentFolderId === f.id && folders.length > 1 ? `<span class="touch-only ml-auto items-center gap-0.5"><button onclick="event.stopPropagation(); moveFolder(${f.id}, -1)" aria-label="Move ${esc(f.name)} up" title="Move up" class="mv-up px-1.5 rounded text-stone-300 hover:text-white"></button><button onclick="event.stopPropagation(); moveFolder(${f.id}, 1)" aria-label="Move ${esc(f.name)} down" title="Move down" class="mv-down px-1.5 rounded text-stone-300 hover:text-white"></button></span>` : ''}
             ${f.folder_type !== 'quick' && folders.length > 1 ? `<button onclick="event.stopPropagation(); deleteFolder(${f.id})" title="Delete folder" aria-label="Delete folder ${esc(f.name)}" class="ml-auto shrink-0 p-0.5 rounded text-stone-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 focus:opacity-100">${TRASH_ICON}</button>` : ''}
           </div>
         </li>
@@ -953,6 +1065,13 @@
       applyCurrentWallpaper();
     }
 
+    // Without a mouse the selected folder shows up/down buttons to change its place.
+    function moveFolder(id, dir) {
+      const i = folders.findIndex(f => f.id === id), j = i + dir; if (i < 0 || j < 0 || j >= folders.length) return;
+      const next = [...folders]; [next[i], next[j]] = [next[j], next[i]]; folders = next; renderFolders();
+      fetch('/api/folders/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: folders.map(f => f.id) }) })
+        .then(res => { if (!res.ok) loadFolders(); }).catch(loadFolders);
+    }
     // Drag folders up or down to change their order. The new order is saved on the server.
     let dragFid = null;
     function clearDropMarks() { document.querySelectorAll('#folders-list .drop-before, #folders-list .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after')); }
@@ -1021,14 +1140,14 @@
       currentViewName = (folders.find(f => f.id === id) || {}).name || 'Folder';
       enterView(false);
       if (activeNote && !(activeNote.folder_id === id || activeNote.is_global)) activeNote = null;   // not in this folder: show the "select a note" message
-      renderFolders(); viewLoad = loadNotes(); updateChrome();
+      renderFolders(); viewLoad = loadNotes(); afterPickFolderNarrow(); updateChrome();
     }
 
     function selectSmartFolder(key) {
       currentSmartFolder = key; currentFolderId = null;
       currentViewName = VIEW_TITLES[key] || 'Notes';
       enterView(key === 'deleted');
-      renderFolders(); viewLoad = loadNotes(); updateChrome();
+      renderFolders(); viewLoad = loadNotes(); if (!restoring) afterPickFolderNarrow(); updateChrome();
     }
 
     // ===================== Wallpapers =====================
@@ -1390,6 +1509,7 @@
     }
 
     async function openNote(id) {
+      afterPickNoteNarrow();
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveActiveNote(false); }   // typing in the note being left is saved first
       const cached = notes.find(n => n.id === id);
       if (!cached) {
@@ -1971,6 +2091,8 @@
       return new Promise(resolve => {
         printHintDone = resolve;
         $('print-hint-multi').classList.toggle('hidden', !many);
+        document.querySelectorAll('#print-hint-modal .ph-desk').forEach(el => el.classList.toggle('hidden', IS_IOS));
+        document.querySelectorAll('#print-hint-modal .ph-ios').forEach(el => el.classList.toggle('hidden', !IS_IOS));
         $('print-hint-modal').classList.remove('hidden'); $('print-hint-modal').classList.add('flex');
         $('print-hint-ok').focus();
       });
@@ -2168,6 +2290,45 @@
       const onlyBlank = rows.every(r => !r.trim() && kind !== 'heading') || (kind === 'heading' && rows.length === 1 && !rows[0].trim());
       replaceText(ta, start, end, text, onlyBlank ? start + text.length : start, start + text.length);
     }
+
+    // ===================== Apple Pencil: ignore the resting hand =====================
+    // While the Pencil is touching the screen, and for a moment after it lifts, touches by anything else are dropped before the app sees them,
+    // so a palm cannot select, scroll, tap a button or place the cursor. The Pencil itself is never blocked.
+    const PALM_MS = 600;
+    const pen = { down: new Set(), last: -1e9, seen: false, rejectAt: -1e9, rejectEl: null, rejected: new Set() };
+    try { pen.seen = localStorage.getItem('notes_pen_seen') === '1'; } catch {}
+    const penActive = () => pen.down.size > 0 || performance.now() - pen.last < PALM_MS;
+    const fingersBlocked = () => prefs.fingers === 'on' || (prefs.fingers === 'auto' && pen.seen);   // fingers do not draw
+    function syncPenClasses() { document.documentElement.classList.toggle('finger-nodraw', fingersBlocked()); document.documentElement.classList.toggle('pen-active', penActive()); }
+    syncPenClasses();
+    document.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'pen') {
+        pen.down.add(e.pointerId); pen.last = performance.now();
+        if (!pen.seen) { pen.seen = true; try { localStorage.setItem('notes_pen_seen', '1'); } catch {} }
+        syncPenClasses(); return;
+      }
+      if (e.pointerType === 'touch' && penActive()) {   // a palm or a knuckle
+        e.preventDefault(); e.stopImmediatePropagation();
+        pen.rejected.add(e.pointerId); pen.rejectAt = performance.now(); pen.rejectEl = e.target;
+      }
+    }, true);
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType === 'pen') pen.last = performance.now();
+      else if (pen.rejected.has(e.pointerId)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    const penEnd = e => {
+      if (e.pointerType === 'pen') { pen.down.delete(e.pointerId); pen.last = performance.now(); setTimeout(syncPenClasses, PALM_MS + 30); }
+      else if (pen.rejected.has(e.pointerId)) { e.preventDefault(); e.stopImmediatePropagation(); pen.rejected.delete(e.pointerId); }
+    };
+    document.addEventListener('pointerup', penEnd, true);
+    document.addEventListener('pointercancel', penEnd, true);
+    // iPad Safari also sends touch events: stop a palm from scrolling the page or starting a text selection.
+    const isPencilTouch = e => [...e.changedTouches].every(t => t.touchType === 'stylus');
+    for (const type of ['touchstart', 'touchmove']) document.addEventListener(type, e => { if (penActive() && !isPencilTouch(e) && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
+    document.addEventListener('click', e => {   // the tap a rejected touch would have made
+      if (performance.now() - pen.rejectAt < 900 && pen.rejectEl && e.pointerType !== 'pen' && (pen.rejectEl.contains(e.target) || e.target.contains(pen.rejectEl))) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    function setFingers(v) { if (!['auto', 'on', 'off'].includes(v)) return; prefs.fingers = v; savePrefs(); syncPenClasses(); renderSettings(); }
 
     // ===================== Drawing boxes: drawing, resizing, tools =====================
     let activeDrawings = {}, drawHist = {}, selDraw = null, drawGesture = null, selStrokes = [];
@@ -2460,6 +2621,7 @@
       if (e.target.closest('.dmove')) { e.preventDefault(); startMoveBox(e, box); return; }
       const h = e.target.closest('.dsel-h'); if (h) { e.preventDefault(); startSelScale(e, box, h.dataset.c); return; }
       if (e.target.closest('.dsel')) { e.preventDefault(); startSelMove(e, box); return; }
+      if (e.pointerType === 'touch' && fingersBlocked()) return;   // Pencil only: a finger scrolls here
       e.preventDefault(); startStroke(e, box);
     });
     pvEl.addEventListener('pointermove', e => {
@@ -2651,6 +2813,7 @@
     function renderSettings() {
       document.querySelectorAll('#sort-options input').forEach(r => { r.checked = r.value === prefs.sort; });
       $('sort-reverse').checked = prefs.reverse;
+      document.querySelectorAll('#fingers-options input').forEach(r => { r.checked = r.value === prefs.fingers; });
       $('sort-reverse-text').textContent = 'Reverse the order (' + (SORT_META[prefs.sort] || SORT_META.edited).rev + ')';
       const sw = $('shortcuts-switch'), knob = sw.firstElementChild;
       sw.setAttribute('aria-checked', String(prefs.shortcuts));
@@ -2803,12 +2966,26 @@
       end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
       return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
     }
+    // On iPad a download made after some work has no tap to go with it, so the file is offered on a button: Share, then Save to Files.
+    let readyFile = null;
     function download(blob, filename) {
+      if (IS_IOS) {
+        readyFile = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+        $('file-ready-name').textContent = filename; $('file-ready-open').href = URL.createObjectURL(blob); $('file-ready-open').download = filename;
+        $('file-ready-modal').classList.remove('hidden'); $('file-ready-modal').classList.add('flex'); return;
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
+
+    async function shareReadyFile() {
+      if (!readyFile) return;
+      try { if (navigator.canShare && navigator.canShare({ files: [readyFile] })) { await navigator.share({ files: [readyFile] }); closeFileReady(); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+      $('file-ready-open').classList.remove('hidden');   // no share sheet here: offer the plain link
+    }
+    function closeFileReady() { $('file-ready-modal').classList.add('hidden'); $('file-ready-modal').classList.remove('flex'); $('file-ready-open').classList.add('hidden'); readyFile = null; }
 
     // ---- Backup tab: choose a folder, then the notes ----
     const backup = { live: [], trash: [], folders: [], sel: new Set(), loaded: false };
