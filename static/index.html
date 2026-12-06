@@ -225,7 +225,6 @@
       .modal-btn, #settings-modal button, #print-hint-modal button, #welcome-modal button { min-height: 40px; }
       .dbox.dedit.sel, .dsel { touch-action: none; }
     }
-    html.finger-nodraw .dbox.dedit.sel { touch-action: pan-y pinch-zoom; }   /* with a Pencil in use, a finger scrolls over a box instead of drawing in it */
     /* On a narrow screen (iPad upright) the two columns slide over the note instead of squeezing it. */
     #panel-scrim { display: none; }
     .narrow-only { display: none; }
@@ -2322,6 +2321,8 @@
     };
     document.addEventListener('pointerup', penEnd, true);
     document.addEventListener('pointercancel', penEnd, true);
+    // While the Pencil is on the screen it must never scroll anything, whatever it is over (the page moved with the pen when drawing).
+    document.addEventListener('touchmove', e => { if (pen.down.size && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
     // iPad Safari also sends touch events: stop a palm from scrolling the page or starting a text selection.
     const isPencilTouch = e => [...e.changedTouches].every(t => t.touchType === 'stylus');
     for (const type of ['touchstart', 'touchmove']) document.addEventListener(type, e => { if (penActive() && !isPencilTouch(e) && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
@@ -2555,6 +2556,16 @@
       const id = box.dataset.did, d = activeDrawings[id], rect = box.getBoundingClientRect();
       return { kind, id, d, box, rect, sc: rect.width / d.w || 1, pid: e.pointerId };
     }
+    // The drawing box takes every touch (touch-action: none), because the browser can't tell a Pencil from a finger there and would
+    // scroll the page along with the Pencil. When fingers don't draw, they scroll the note by hand instead.
+    function startFingerScroll(e) {
+      let sc = e.target.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+      if (!sc || sc === document.body) return;
+      let y = e.clientY; const id = e.pointerId;
+      const mv = ev => { if (ev.pointerId !== id) return; sc.scrollTop -= ev.clientY - y; y = ev.clientY; };
+      const up = ev => { if (ev.pointerId !== id) return; document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    }
     function startStroke(e, box) {
       const id = box.dataset.did, d = activeDrawings[id]; if (!d) return;
       const tool = drawPrefs.tool, g = gestureBase(e, box, tool === 'pen' ? 'draw' : tool === 'eraser' ? 'erase' : 'lasso'), svg = box.querySelector('svg');
@@ -2621,7 +2632,7 @@
       if (e.target.closest('.dmove')) { e.preventDefault(); startMoveBox(e, box); return; }
       const h = e.target.closest('.dsel-h'); if (h) { e.preventDefault(); startSelScale(e, box, h.dataset.c); return; }
       if (e.target.closest('.dsel')) { e.preventDefault(); startSelMove(e, box); return; }
-      if (e.pointerType === 'touch' && fingersBlocked()) return;   // Pencil only: a finger scrolls here
+      if (e.pointerType === 'touch' && fingersBlocked()) { e.preventDefault(); startFingerScroll(e); return; }   // Pencil only: a finger scrolls the note here
       e.preventDefault(); startStroke(e, box);
     });
     pvEl.addEventListener('pointermove', e => {
